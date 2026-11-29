@@ -97,19 +97,26 @@
   const STOP_DELAY_MS = 10000, RENEW_MS = 25 * 60000;
   // In the background (app not on screen) the presence scan pauses: the page keeps running there now (CfloWebView), and
   // Switch scanner's presence watch would otherwise scan the whole walk. It resumes for the same subscribers on return.
-  let appBg = false, bgPaused = false;
+  // The phone's own scan is the exception: it goes on in the background as a FILTERED scan (bgFilter, from the page's
+  // signature DB), since Android stops unfiltered scans while the screen is off. Only open subscribers get its results.
+  let appBg = false, bgPaused = false, bgFiltered = false, bgFilter = null;
+  const restart = opts => BLE.stopLEScan().catch(() => {}).then(() => scanning ? BLE.requestLEScan(opts) : 0).catch(() => {});
   if(C.Plugins.CfloBg) C.addListener("CfloBg", "appState", ev => {
     appBg = !(ev && ev.fg);
     if(appBg){
       if(scanning || scanStarting){
-        bgPaused = true;
         if(stopTimer){ clearTimeout(stopTimer); stopTimer = 0; }
         (scanStarting || Promise.resolve()).catch(() => {}).then(() => {
           if(!appBg || !scanning) return;
+          if(openSubs.size && bgFilter){ bgFiltered = true; bgPaused = scanSubs.size > openSubs.size; restart(curOpts()); return; }
+          bgPaused = true;
           scanning = false; clearInterval(renewTimer); renewTimer = 0;
           BLE.stopLEScan().catch(() => {});
         });
       }
+    }else if(bgFiltered){
+      bgFiltered = false; bgPaused = false;
+      restart(curOpts());   // back to the full scan for everyone
     }else if(bgPaused){
       bgPaused = false;
       const subs = [...scanSubs]; scanSubs.clear();
@@ -121,11 +128,20 @@
   const openSubs = new Set();
   let scanOpen = false;
   const scanOpts = () => scanOpen ? { allowDuplicates:true, scanMode:2 } : { services:[SVC], allowDuplicates:true, scanMode:2 };
+  const curOpts = () => bgFiltered ? Object.assign({ allowDuplicates:true, scanMode:2 }, bgFilter) : scanOpts();
   const isOurs = r => Array.isArray(r && r.uuids) && r.uuids.some(u => String(u).toLowerCase() === SVC);
   function rescanIfModeChanged(){
+    if(bgFiltered){
+      if(openSubs.size) return;
+      // the phone scan ended in the background: stop; the presence subscribers wait for the app to be back
+      bgFiltered = false; bgPaused = true;
+      scanning = false; clearInterval(renewTimer); renewTimer = 0;
+      BLE.stopLEScan().catch(() => {});
+      return;
+    }
     if(!scanning || scanOpen === (openSubs.size > 0)) return;
     scanOpen = openSubs.size > 0;
-    BLE.stopLEScan().catch(() => {}).then(() => scanning ? BLE.requestLEScan(scanOpts()) : 0).catch(() => {});
+    restart(curOpts());
   }
   async function scanSub(fn, open){
     if(open) openSubs.add(fn);
@@ -138,15 +154,19 @@
       await init();
       if(!scanHandle) scanHandle = C.addListener("BluetoothLe", "onScanResult", r => {
         const ours = !scanOpen || isOurs(r);
-        scanSubs.forEach(f => { if(ours || openSubs.has(f)){ try{ f(r); }catch(e){} } });
+        scanSubs.forEach(f => {
+          const open = openSubs.has(f);
+          if(bgFiltered && !open) return;   // a background (filtered) scan is the phone scan's alone
+          if(ours || open){ try{ f(r); }catch(e){} }
+        });
       });
       scanOpen = openSubs.size > 0;
-      await BLE.requestLEScan(scanOpts());
+      await BLE.requestLEScan(curOpts());
       scanning = true;
       clearInterval(renewTimer);
       renewTimer = setInterval(() => {
         if(!scanning) return;
-        BLE.stopLEScan().catch(() => {}).then(() => scanning ? BLE.requestLEScan(scanOpts()) : 0).catch(() => {});
+        restart(curOpts());
       }, RENEW_MS);
     })().finally(() => { scanStarting = null; });
     try{ await scanStarting; }
@@ -427,9 +447,14 @@
   // The phone's own BLE scan (webapp features/phonescan.js): fn(result) gets every advert the phone hears, in the
   // plugin's shape {device:{deviceId,name}, localName, rssi, txPower, uuids, manufacturerData, serviceData} (hex).
   // Foreground only for now: the shared scan pauses in the background like the presence scan.
+  // bg = the filter for the background: {services:[uuid], manufacturerData:[{companyIdentifier}], serviceData:[{serviceUuid}]}
+  // (any one matching is enough). Without one the phone scan pauses in the background like the presence scan.
+  const phoneEvents = new EventTarget();
+  const phoneEvent = on => { const ev = new Event("phonescan"); ev.on = on; try{ phoneEvents.dispatchEvent(ev); }catch(e){} };
   const phoneScan = {
-    async start(fn){ await init(); await scanSub(fn, true); },
-    stop(fn){ if(scanSubs.has(fn)) scanUnsub(fn); },
+    async start(fn, bg){ await init(); bgFilter = bg || null; await scanSub(fn, true); phoneEvent(true); },
+    stop(fn){ if(scanSubs.has(fn)){ scanUnsub(fn); if(!openSubs.size) phoneEvent(false); } },
+    events: phoneEvents,   // native/shim-background.js: the background service runs while a phone scan does
   };
   // Classic Bluetooth discovery (CfloClassicPlugin.java), one user-started ~12 s inquiry: onFound({mac, name, cls,
   // major, rssi}) per device (again when a name arrives later); resolves with the count when the inquiry ends.

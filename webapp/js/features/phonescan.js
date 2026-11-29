@@ -10,7 +10,7 @@ import { renderDetList } from './detections.js';
 import { openLiveDetail } from './categories.js';
 import { initPhoneMerge } from './phonemerge.js';
 import { logRows, phoneLogStart, phoneLogEnd } from './phonelog.js';
-import { score, category, TIER } from '../analysis/sigdb.js';
+import { score, category, TIER, bgFilter } from '../analysis/sigdb.js?v=20261128b';   // versioned: bgFilter is a newer export (stale-module rule)
 
 const CAT_NAMES = ["","Flock","Axon","ALPR","Cam","Ring","Raven","Glass","Tracker","Drone","Deauth","Flipper","Skim","Other"];   // categories.js
 
@@ -158,7 +158,7 @@ async function start(){
   const a = api(); if(!a || running) return;
   $("phStart").disabled = true;
   try{
-    await a.start(onResult);
+    await a.start(onResult, bgFilter());   // with the screen off: a filtered scan for known threats (sigdb.js bgFilter)
     running = true;
     phoneLogStart();
     paintTimer = setInterval(paint, PAINT_MS);

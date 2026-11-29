@@ -96,6 +96,20 @@ export function score(d){
   return { score:total, tier, label, flagLabel };
 }
 
+// The phone scan's BACKGROUND filter (android-app shim-bluetooth.js): Android stops unfiltered BLE scans while the screen
+// is off, so the background scan asks only for what a BLE rule or flag could match. Every BLE-capable bleuuid / blecid rule,
+// Apple (Find My / iBeacon flags) and Remote-ID service data (FFFA). Any one filter matching is enough.
+// Not coverable this way: name rules (Android filters exact names only) and OUI rules (random BLE addresses).
+export function bgFilter(){
+  const t = rules();
+  const fmt = k => `${k.slice(0, 8)}-${k.slice(8, 12)}-${k.slice(12, 16)}-${k.slice(16, 20)}-${k.slice(20)}`;
+  const services = [...new Set(t.uuid.filter(x => x.m & M_BLE).map(x => fmt(x.u)))];
+  const cids = new Set(t.cid.filter(x => x.m & M_BLE).map(x => x.c));
+  cids.add(0x004C);
+  return { services, manufacturerData:[...cids].map(c => ({ companyIdentifier:c, dataPrefix:"" })),   // the plugin requires a prefix; empty = any data
+           serviceData:[{ serviceUuid:fmt(uuidKey("FFFA")) }] };
+}
+
 // categoryOf() + groupCategory()'s tracker gate. following = the device is FOLLOWING (no follow engine on the phone's
 // own scan yet, so trackers stay out of the threat categories, as on a scanner for a non-following tracker).
 export function category(d, s, following){
