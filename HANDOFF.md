@@ -36,7 +36,9 @@
 - **Phone logger BUILT (`760f3ef`):** `features/phonelog.js` (scanner_id in localStorage `cflo.phoneSid`, file
   `/phone/YYYYMMDD-HHMMSS.jsonl` in the log cache, flushed every 5 s, own geolocation watch while a file is open);
   loglines.js collects `state.phoneLogFiles()` with or without a scanner. Bench run 21:45:30-21:46:50: rows logged on
-  the phone; server receipt ASKED of scan-analyzer (not yet confirmed). Not yet: phone files in the Data page list /
+  the phone; server CONFIRMED (session 741, 22 rows, 0 errors). Second run 21:55 on scan-analyzer v20 (live): session 742
+  stored scanner_kind phone + start user, 20 rows, an ibeacon row; phone + unit sightings merge by MAC on the server.
+  BTC still untested on real data (needs a device in pairing mode). Not yet: phone files in the Data page list /
   download / .cflo, `lastseen` lines.
 - **Next:** confirm the upload with scan-analyzer, then (NDJSON, own meta / scanner_id - needs a
   scan-analyzer contract addition via REMOTE.md), background (screen-off needs filtered scans), fleet merge (phone-side
