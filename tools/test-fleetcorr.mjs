@@ -16,9 +16,9 @@ const L = [], F = [];   // leader's own file, leader's fleet file (member lines 
 const row = (arr, t, o)=>arr.push(JSON.stringify({ epoch:t, ms:(t - T0) * 1000, ...o }));
 const DEV_BOTH = "06:00:00:00:00:01", DEV_LEADER = "06:00:00:00:00:02", DEV_MEMBER = "06:00:00:00:00:03";
 
-// Plans: leader BLE share, member Wi-Fi (the fleet "plan" lines; the leader names the member as peer).
+// Plans: leader BLE share, member Wi-Fi (each unit writes its own "plan" line; the member's comes through the fleet file).
 row(L, T0, { evt:"fleet", op:"plan", plan:"ble+ap24+ap5" });
-row(L, T0, { evt:"fleet", op:"plan", peer:MEMBER, plan:"ap24+ap5+prom24+prom5+154" });
+row(F, T0, { scanner:MEMBER, evt:"fleet", op:"plan", role:"client", peer:LEADER, plan:"ap24+ap5+prom24+prom5+154" });   // a client's own plan line names its LEADER as peer
 // 0-10 min: a threat heard by both (leader BLE, member 2.4), leader BLE-only device, member-only device.
 for(let k = 0; k < 10; k++){
   const t = T0 + k * 60;

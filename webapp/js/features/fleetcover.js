@@ -54,9 +54,9 @@ function render(){
   threats = multiUnitThreats(raw);
   h += `<div class="srvsub" style="margin-top:.6em">Threats heard by several units</div>`;
   if(!threats.length) h += `<div class="sub">None.</div>`;
-  else h += threats.slice(0, 20).map((d, i)=>`<button type="button" class="sessrow fcthreat" data-i="${i}"><span class="badge b${TIERN[d.tier] || 0}"></span>` +
+  else h += threats.slice(0, 20).map((d, i)=>`<div class="sessrow fcthreat" role="button" tabindex="0" data-i="${i}"><span class="badge b${TIERN[d.tier] || 0}"></span>` +
     `<span class="grow">${esc(d.name || d.mac)}${d.sig ? ` <span class="sub">· ${esc(d.sig)}</span>` : ""}</span>` +
-    `<span class="sub">${d.units.map(u=>dot(u.sid) + hm(u.first)).join(" ")}</span></button>`).join("");
+    `<span class="sub">${d.units.map(u=>dot(u.sid) + hm(u.first)).join(" ")}</span></div>`).join("");
   body.innerHTML = h;
 }
 

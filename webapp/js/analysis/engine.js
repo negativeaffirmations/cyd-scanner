@@ -92,7 +92,6 @@ function unitFix(r, t, lat, lon){
   r.fixes.push({ t, lat, lon });
   if(r.fixes.length > MAX_FIXES) r.fixes = r.fixes.filter((_, i)=>i % 2 === 0);
 }
-const isSid = s=>typeof s === "string" && /^[0-9a-f]{12}$/i.test(s);
 // One unit's view of one device (fleetcorr.js unitsFor): first / last heard, rows, strongest / latest RSSI, sources,
 // presence periods (from its lastseen lines) and a thinned RSSI series.
 function perRec(d, u){
@@ -113,10 +112,8 @@ function line(text, f){
   if(o.evt){
     if(o.evt === "devinfo"){ noteDevinfo(o, t); return; }   // GATT identification (data/devinfo.js)
     if(o.evt === "devpos"){ unitFix(unitRec(o.scanner || sid), t, o.dlat, o.dlon); return; }   // a unit's own GPS (fleet P6)
-    if(o.evt === "fleet" && o.plan && t){   // whose plan: the member it names (peer), else the unit that wrote the line
-      const u = isSid(o.peer) ? String(o.peer).toLowerCase() : (o.scanner || sid);
-      unitRec(u).plan.push([t, String(o.plan)]);
-    }
+    // A fleet line's plan is the WRITER's own plan (on a client's line, "peer" names its leader): the unit that wrote it.
+    if(o.evt === "fleet" && o.plan && t) unitRec(o.scanner || sid).plan.push([t, String(o.plan)]);
     if(o.evt === "lastseen" && o.mac){
       const d = devices.get(String(o.mac).toUpperCase());
       if(d && typeof o.last_ms === "number" && typeof o.ms === "number" && t){

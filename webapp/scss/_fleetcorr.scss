@@ -15,6 +15,6 @@
 .fctab td:first-child { white-space:nowrap; }
 .fctab .unitdot, #fleetCovBody .kv .unitdot, .fcthreat .unitdot { display:inline-block; margin-right:.3em; vertical-align:middle; }
 #fleetCovBody .vv.warn { color:$color-warn; font-weight:600; }
-.fcthreat { display:flex; align-items:center; gap:.5em; width:100%; text-align:left; }
+.fcthreat { display:flex; align-items:center; gap:.5em; width:100%; text-align:left; cursor:pointer; }
 .fcthreat .grow { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #fleetCovBody { overflow-x:auto; }

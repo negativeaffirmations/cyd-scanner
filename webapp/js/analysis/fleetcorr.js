@@ -58,13 +58,14 @@ export function geometry(raw, t){
   return out;
 }
 
-// Which sources a plan string covers. "full" / unknown = everything. Plan names: ap24+ap5+prom24+prom5+154+ble.
+// Which sources a plan string covers, for the gap check. "full" / unknown = everything. Plan names:
+// ap24+ap5+prom24+prom5+154+ble.
 export function planSources(plan){
   if(!plan || plan === "full") return new Set(["2.4", "5G", "PRB", "BLE", "154"]);
   const p = new Set(String(plan).split("+")), s = new Set();
   if(p.has("ap24")) s.add("2.4");
   if(p.has("ap5")) s.add("5G");
-  if(p.has("prom24") || p.has("prom5")) s.add("PRB");
+  if(p.has("prom24")) s.add("PRB");   // only 2.4 GHz capture reliably hears probes; a 5 GHz-only window often hears none
   if(p.has("ble")) s.add("BLE");
   if(p.has("154")) s.add("154");
   return s;
@@ -122,6 +123,7 @@ export function coverage(raw, nowT){
     const slots = [...u.buckets.keys()].sort((a, b)=>a - b);
     for(const slot of slots){
       const b = u.buckets.get(slot), t0 = slot * BUCKET_S, t1 = t0 + BUCKET_S;
+      if(t1 > nowT) continue;   // the current slot isn't over: don't judge it yet
       const cover = planSources(planAt(u, t1));
       for(const tag of cover){
         if(b[tag]) continue;
