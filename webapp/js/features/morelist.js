@@ -33,6 +33,18 @@ function render(){
   if(state.paused) return;   // the live list is frozen: keep this part frozen with it
   const top = new Set((state.lastDetRows || []).map(r=>String(r.mac || "").toUpperCase()));
   let rows = eng.presentDevices(MAX_AGE_S).filter(r=>!top.has(r.mac));
+  // "Seen by" (as the live list's DETS via): the units whose log has the device in range -> bit 0 = the connected scanner,
+  // bit k = fleet member slot k (state.fleetMembers). A unit that can't be named keeps no bit; none at all -> this scanner.
+  for(const r of rows){
+    let via = 0;
+    for(const s of r.scanners || []){
+      const sid = String(s).toLowerCase();
+      if(sid === String(state.scannerId || "").toLowerCase()){ via |= 1; continue; }
+      const m = (state.fleetMembers || []).find(x=>String(x.sid || "").toLowerCase() === sid);
+      if(m && m.slot >= 1 && m.slot <= 6) via |= 1 << m.slot;
+    }
+    r.via = via || 1;
+  }
   for(const r of rows) if(r.sources.some(s=>s.tag === "BLE")){ const p = preferName(r.name, r.mac); if(p.gatt){ r.name = p.name; r.nsrc = "g"; } }
   const total = rows.length;
   rows = rows.filter(passFilter).sort((a, b)=>(b.tier - a.tier) || (b.rssi - a.rssi)).slice(0, MAX_ROWS);
