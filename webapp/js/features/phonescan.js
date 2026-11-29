@@ -35,6 +35,33 @@ const devs = new Map();        // mac -> {mac, name, rssi, max, first, last, cid
 let lastOut = [];   // the last painted rows (state.phoneScan.rows(), for phonemerge.js)
 let running = false, paused = false, paintTimer = 0;   // paused: the list stays put (devices still collected)
 const api = () => window.__cfloApp && window.__cfloApp.phoneScan;
+// Passive Wi-Fi (phone-only mode: no scanner connected, whose C5 covers Wi-Fi far better): Android's CACHED scan results,
+// read through the app's CfloWifi plugin every WIFI_POLL_MS. The phone never scans Wi-Fi itself (no transmission).
+const WIFI_POLL_MS = 10000, WIFI_MAX_AGE_MS = 120000;
+const wdevs = new Map();       // bssid -> {mac, name, rssi, freq, last}
+let wifiTimer = 0, wifiNote = "";
+const wapi = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CfloWifi;
+const wifiBand = f => f >= 2400 && f < 2500 ? "2.4" : f >= 4900 && f < 5925 ? "5G" : "";   // 6 GHz: no tag in the log schema yet
+const wifiCh = f => f === 2484 ? 14 : f < 2500 ? Math.round((f - 2407) / 5) : Math.round((f - 5000) / 5);
+async function pollWifi(){
+  const w = wapi();
+  if(!w || !running || state.connected) return;
+  let r; try{ r = await w.results(); }catch(e){ return; }
+  if(!r || !r.ok){ wifiNote = r && r.error === "permission" ? "Wi-Fi: no location permission" : ""; return; }
+  const now = Date.now();
+  const newest = Math.min(...(r.items || []).map(i => i.ageMs));
+  // Android scans Wi-Fi on its own schedule (opening its Wi-Fi settings makes it scan): say so when its cache is old.
+  wifiNote = isFinite(newest) && newest > WIFI_MAX_AGE_MS ? `Android's last Wi-Fi scan ${Math.round(newest / 60000)} min ago` : "";
+  for(const it of r.items || []){
+    const band = wifiBand(it.freq), mac = String(it.bssid || "").toUpperCase();
+    if(!band || !mac || it.ageMs > WIFI_MAX_AGE_MS) continue;
+    const heard = now - it.ageMs;
+    let d = wdevs.get(mac);
+    if(!d){ d = { mac }; wdevs.set(mac, d); }
+    if(d.last && heard <= d.last) continue;   // the same cached result again
+    d.last = heard; d.rssi = it.rssi; d.name = it.ssid || ""; d.freq = it.freq; d.band = band;
+  }
+}
 
 const hex = v => String(v || "").replace(/[^0-9a-f]/gi, "").toLowerCase();
 function flagsOf(r){
@@ -66,6 +93,8 @@ function onResult(r){
   const sdKeys = Object.keys(r.serviceData || {});   // service-data UUIDs count as advertised services (e.g. FFFA Remote-ID)
   if(sdKeys.length) uuids.push(...sdKeys.map(k => String(k).toLowerCase()));
   d.flags = (d.flags || 0) | flagsOf(r);
+  const at = r.device.addressType;   // the app's plugin patch (API 35+): 0 public, 1 random; absent = unknown
+  if(at === 0 || at === 1) d.atype = at;
   if(uuids.length) d.uuids = uuids;
 }
 
@@ -74,6 +103,13 @@ function paint(){
   for(const [k, d] of devs) if(now - d.last > AGE_MS) devs.delete(k);
   for(const [k, d] of cdevs) if(now - d.last > CLASSIC_AGE_MS) cdevs.delete(k);
   // Classic devices are scored like BLE ones (name + OUI rules; they carry no UUIDs / company IDs in an inquiry).
+  for(const [k, d] of wdevs) if(state.connected || now - d.last > WIFI_MAX_AGE_MS) wdevs.delete(k);
+  const wifi = [...wdevs.values()].map(d => {
+    const det = { src:d.band, mac:d.mac, name:d.name, uuids:[], cid:0, flags:0 };
+    const s = score(det);
+    return { tier:s.tier, cat:category(det, s, false), sig:s.label, score:s.score, name:d.name || "", mac:d.mac, rssi:d.rssi,
+             flags:0, cid:"", cidHex:"", via:0, sources:[{ tag:d.band, rssi:d.rssi }], wsrc:d.band, ch:wifiCh(d.freq), last:d.last };
+  });
   const classic = [...cdevs.values()].map(d => {
     const det = { src:"BLE", mac:d.mac, name:d.name || "", uuids:[], cid:0, flags:0 };
     const s = score(det);
@@ -87,8 +123,8 @@ function paint(){
     d.score = s; d.cat = category(det, s, false);   // no follow engine on the phone's own scan yet
     return { tier:s.tier, cat:d.cat, sig:s.flagLabel || s.label, score:s.score, name:d.name || "", mac:d.mac, rssi:d.rssi,
              flags:d.flags || 0, cidHex:d.cidHex || "", via:0, sources:[{ tag:"BLE", rssi:d.rssi }],
-             last:d.last, uuid:(d.uuids || [])[0] || "" };
-  }).concat(classic).sort((a, b) => (b.tier - a.tier) || (b.rssi - a.rssi));   // threats first, like the scanner's list
+             last:d.last, uuid:(d.uuids || [])[0] || "", atype:d.atype };
+  }).concat(classic, wifi).sort((a, b) => (b.tier - a.tier) || (b.rssi - a.rssi));   // threats first, like the scanner's list
   lastOut = rows;
   logRows(rows);   // the phone's own log (phonelog.js): first sight, then every 5 min while heard
   renderCatChips(state.lastDetRows || []);   // Home tiles count the phone's threat rows too (categories.js withPhone)
@@ -97,10 +133,10 @@ function paint(){
   rows.forEach(r => { if(r.tier >= 1 && r.cat && r.cat < 13) cats[r.cat] = (cats[r.cat] || 0) + 1; });
   const ct = Object.keys(cats).map(c => `${CAT_NAMES[c]} ${cats[c]}`).join(" · ");
   const nThreat = rows.filter(r => r.tier >= 1).length;
-  const nb = rows.length - classic.length;
+  const nb = rows.length - classic.length - wifi.length;
   $("phCount").textContent = (running || classic.length)
     ? (running ? `${nb} BLE device${nb === 1 ? "" : "s"} in the last minute` : "BLE scan off")
-      + (classic.length ? ` · ${classic.length} Classic` : "") + " · "
+      + (classic.length ? ` · ${classic.length} Classic` : "") + (wifi.length ? ` · ${wifi.length} Wi-Fi` : "") + (wifiNote ? ` · ${wifiNote}` : "") + " · "
       + (nThreat ? `${nThreat} threat${nThreat === 1 ? "" : "s"}${ct ? " (" + ct + ")" : ""}` : "no threats")
       + (state.phoneLogNow && state.phoneLogNow() ? ` · ${state.phoneLogNow().rows} rows logged` : "") : "";
   renderDetList($("phList"), rows, { mode:"live", empty: running ? "Listening…" : "Not scanning.", onRowClick:openRow });
@@ -112,6 +148,8 @@ function openRow(r){
     addKv("Bluetooth", "Classic (BR/EDR)" + (r.cid ? " · " + r.cid : "")); return; }
   const mk = r.cidHex && state.vendors ? state.vendors.companyFor(r.cidHex) || "" : "";
   openLiveDetail(Object.assign({}, r, { cid:mk ? `${mk} (0x${r.cidHex})` : r.cidHex ? "0x" + r.cidHex : "" }));
+  if(r.atype === 0 || r.atype === 1) addKv("Address type", r.atype ? "random (from Android)" : "public (from Android)");
+  if(r.wsrc) addKv("Wi-Fi", "Access point, channel " + r.ch + " (from Android's cached scan)");
 }
 
 function addKv(k, v){
@@ -163,6 +201,7 @@ async function start(){
     running = true;
     phoneLogStart();
     paintTimer = setInterval(paint, PAINT_MS);
+    if(wapi()){ wifiTimer = setInterval(pollWifi, WIFI_POLL_MS); pollWifi(); }
   }catch(e){
     $("phMsg").textContent = "Could not start the scan: " + esc(e && e.message || String(e));
   }
@@ -174,6 +213,7 @@ function stop(){
   a.stop(onResult);
   running = false;
   clearInterval(paintTimer); paintTimer = 0;
+  clearInterval(wifiTimer); wifiTimer = 0;
   paint();   // the last rows reach the log
   if(!classicBusy) phoneLogEnd();
   ui();

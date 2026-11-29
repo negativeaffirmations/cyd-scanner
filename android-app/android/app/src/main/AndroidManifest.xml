@@ -61,6 +61,7 @@
     <!-- A normal permission that satisfies Android 14's connectedDevice prerequisite on its own, so that type can't be
          refused for a missing runtime grant (a refused start after startForegroundService crashes the app). -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />   <!-- Phone page passive Wi-Fi: read the cached scan results only -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Brought in by @capacitor/local-notifications for timed / reboot-restored alerts, which this app never

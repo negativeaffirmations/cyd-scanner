@@ -1,0 +1,19 @@
+diff --git a/node_modules/@capacitor-community/bluetooth-le/android/src/main/java/com/capacitorjs/community/plugins/bluetoothle/BluetoothLe.kt b/node_modules/@capacitor-community/bluetooth-le/android/src/main/java/com/capacitorjs/community/plugins/bluetoothle/BluetoothLe.kt
+index dfbe669..a25c3ae 100644
+--- a/node_modules/@capacitor-community/bluetooth-le/android/src/main/java/com/capacitorjs/community/plugins/bluetoothle/BluetoothLe.kt
++++ b/node_modules/@capacitor-community/bluetooth-le/android/src/main/java/com/capacitorjs/community/plugins/bluetoothle/BluetoothLe.kt
+@@ -949,6 +949,14 @@ class BluetoothLe : Plugin() {
+     private fun getBleDevice(device: BluetoothDevice): JSObject {
+         val bleDevice = JSObject()
+         bleDevice.put("deviceId", device.address)
++        // COINTEL-FLO patch (patches/, patch-package): the LE address type, public 0 / random 1 (API 35+;
++        // unknown 0xFFFF / anonymous 0xFF are left out).
++        if (Build.VERSION.SDK_INT >= 35) {
++            try {
++                val t = device.addressType
++                if (t == 0 || t == 1) bleDevice.put("addressType", t)
++            } catch (e: Exception) {}
++        }
+         if (device.name != null) {
+             bleDevice.put("name", device.name)
+         }

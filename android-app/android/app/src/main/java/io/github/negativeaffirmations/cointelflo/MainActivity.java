@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CfloNotifyPlugin.class);  // alert sounds, vibration patterns, lock-screen visibility
         registerPlugin(CfloBgPlugin.class);      // stage 2: foreground service, native GPS, background heartbeat
         registerPlugin(CfloClassicPlugin.class); // Phone page: user-started Classic Bluetooth discovery
+        registerPlugin(CfloWifiPlugin.class);    // Phone page: passive Wi-Fi (reads Android's cached scan results)
         super.onCreate(savedInstanceState);
     }
 }
