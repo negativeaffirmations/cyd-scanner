@@ -73,6 +73,16 @@
 - **Web 20261129h:** every list row (live, phone, Explore) has a vendor line under the MAC line (`detections.js vendorOf`: BLE company,
   else IEEE maker of a non-random MAC, else "Unknown vendor" dimmed; random = phone atype 1, or BLE top bits 01 without a type);
   the maker lists now load with the first rendered list. BEMOPU flashed 0.50.1 (both minis now 0.50.1).
+- **Phone fleet member PHASE 4 DONE (fw 0.51.0 on both minis, web 20261129i/j):** (a) `assignRoles()`: while the leader's own
+  phone covers BLE (`phonerows::phoneBleState()==2`) the leader takes a Wi-Fi share (1 member: leader WIFI5 + member WIFI24;
+  2+: leader WIFI). Bench (dev app on SOPAFE): "plan 2: leader wifi5, BEMOPU wifi24" ~30 s after the phone scan started;
+  phone left -> "gives back ...: phone", "plan 3: leader ble, BEMOPU wifi". (b) `Msg::PhoneBatch` 0x25 (DetBatchHdr layout,
+  additive): a client forwards `phonerows::takeFresh()` rows once per cycle; the leader `ingestFleet()`s them (rows marked
+  fleet survive the leader having no phone). Bench (release app on BEMOPU): BEMOPU "84 phone rows" forwarded = SOPAFE "from
+  members 84". Found there: the app's feed paused during the client's catch-up log transfers (~30 s gaps > the 20 s TTL);
+  web 20261129j keeps a 6-row trickle during transfers (bench: max frame age 2.7 s during a 70 KB download). Also 20261129i:
+  "Also in range" rows get seen-by chips (engine `scanners` sids -> via bits).
+  Note: a forwarded phone row stored between the client's `now` and `takeFresh` can be sent twice (harmless: leader dedups).
 - **OWNER 2026-11-29:** ZUDIMU's C5 is OUT OF SERVICE for reflashing (see below; a data-only USB cable with the bridge switch
   on would be the way back). The owner is considering dropping the CYD build altogether (RAM limits + wiring vs the minis).
 - **HARDWARE 2026-11-29:** a spark while wiring ZUDIMU's C5 DevKit; afterwards that C5 gets NO power from its own USB port
