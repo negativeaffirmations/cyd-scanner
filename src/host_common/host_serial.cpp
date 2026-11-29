@@ -9,6 +9,7 @@
 #include "fleet.h"
 #include "host_board.h"
 #include "host_core.h"  // posSnapshot()
+#include "phone_rows.h"
 #include <nvs.h>
 #include <esp_heap_caps.h>
 
@@ -34,6 +35,7 @@ void help() {
   Serial.println("[cmd] download           CYD: restart into the Wi-Fi download (as the web app's Download over Wi-Fi)");
   Serial.println("[cmd] gatt on|off        GATT identification reads (the C5 connects briefly to read name / maker / model)");
   Serial.println("[cmd] mem                free heap (now, lowest, largest block) and NVS entries used / free");
+  Serial.println("[cmd] phonerows          rows the connected phone sends from its own BLE scan (PHDET)");
   Serial.println("[cmd] pos                where the logged position comes from (source, age; no coordinates)");
   Serial.println("[cmd] xpick [m] [min] [old]  time the all-logs export's file picking (m 0 boot / 1 24 h / 2 min; old = 0.47 way)");
   Serial.println("[cmd] fleet              fleet status; also: fleet leave | client | leader on|off | ch <1-13> | remac");
@@ -139,6 +141,7 @@ void handle(char* cmd) {
                   f.src, f.from, f.live, (unsigned long)f.ageMs, f.phoneOk, f.onbOk, f.fleetOk, fleet::gpsIsFleetPosition());
     return;
   }
+  if (!strcmp(cmd, "phonerows")) { phonerows::printStatus(); return; }
   if (!strcmp(cmd, "mem")) {
     Serial.printf("[mem] heap free %u, lowest %u, largest block %u\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
                   (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));

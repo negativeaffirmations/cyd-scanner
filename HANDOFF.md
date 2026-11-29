@@ -19,7 +19,39 @@
 - **Item 3 design (architect, 2026-11-29):** new GATT char `9a1e0008` PHDET (write/NR, authed) carrying raw `Detection`
   rows (3 per 252 B write), host staging `phone_rows.*` merged after `fleet::mergeRemote()` with `VIA_PHONE` = bit 7,
   `g_detPhoneRssi`, DETS v12; never in the SD log / follow / uniq; TTL 20 s; phase 3 opt-in "phone does BLE" plan.
-  Phase 1 (host receive + merge) IN PROGRESS.
+  **Phase 1 BUILT + bench-passed 2026-11-29 (firmware only, inert until the app sends):** `src/host_common/phone_rows.{h,cpp}`
+  (staging, PHONE_ROWS_MAX = MAX_DET/3, heap on first frame, portMUX, TTL 20 s, dropped while !authed), PHDET char in
+  phone.cpp (WRITE | WRITE_NR, isAuthed gate), `VIA_PHONE` + `g_detPhoneRssi` (host_core.h; cleared by clearFleetRssi),
+  `phonerows::merge()` after both `fleet::mergeRemote()` calls, group strength includes the phone RSSI, DETS per-unit list
+  gains `7:<rssi>` (no DETS version bump: same fields), serial `phonerows`. Builds: cyd RAM 35.2% / flash 50.3%,
+  xiao_s3_rgb 39.9% / 45.5%. Flashed: CYD ZUDIMU only (fw string still 0.48.0 — bump FW_VERSION when this ships).
+  Bench (CDP-written frames, 2 fake rows x 4): DETS rows came back via=128, Find My flag kept -> tier 1; `phonerows` 4
+  frames / 8 rows / 0 bad; gone after the 20 s TTL; 0 hits in the unit's own log.
+  **Phase 2 MUST handle Android's GATT cache:** a bonded phone kept the pre-flash characteristic list (no 9a1e0008);
+  `BluetoothLe.discoverServices({deviceId})` fixed the plugin, but the shim's `_services` (shim-bluetooth.js connect)
+  is a copy taken at connect -> shim getCharacteristic must rediscover once (discoverServices + getServices) when a
+  UUID is missing, then retry.
+  **Phase 2 BUILT + phone-tested 2026-11-29 (web 20261129c, committed on hardening, NOT deployed yet):**
+  `features/phonefeed.js` (NEW): while a phone scan runs and a scanner is connected + authed, sends `ps.devices()` heard
+  in the last 15 s as Detection rows to PHDET every 2 s (new / >= 6 dB / flags or name changed / 10 s refresh; <= 24 per
+  pass, 3 per write, new + threats first; waits while `anyBusy()`); hflags 3 in the foreground, 0 in the background
+  (CfloBg appState). `state.phoneFeedOn` hides phonemerge.js's "Heard only by this phone" box. Via bit 7 = "this phone"
+  (detections.js / categories.js viaUnits, unitcolors.js viaColor -> phoneScannerId colour). live-POST needed no change
+  (remote.js unitsOf skips bit 7: no fleet slot). Shim: `getCharacteristic` rediscovers once per connection
+  (`BLE.discoverServices` + `getServices`) when a UUID is missing (2 new tests, 61 pass). Bench on ZUDIMU: feed on, rows
+  via=129 with units {0:-75, 7:-55}, chip "Seen by this phone", merge box hidden.
+  **Next for item 3:** deploy (web + app), FW_VERSION bump + flash the minis / other CYD with phase 1, then phase 3
+  (opt-in "phone does BLE" plan) only if the owner wants it.
+- **OWNER 2026-11-29:** ZUDIMU's C5 is OUT OF SERVICE for reflashing (see below; a data-only USB cable with the bridge switch
+  on would be the way back). The owner is considering dropping the CYD build altogether (RAM limits + wiring vs the minis).
+- **HARDWARE 2026-11-29:** a spark while wiring ZUDIMU's C5 DevKit; afterwards that C5 gets NO power from its own USB port
+  (no LEDs, does not enumerate) but runs fine from the host 5 V via the bridge switch (link up, 2.4/5G/BLE/probes all
+  scanning). Likely the DevKit's USB VBUS diode / fuse. Reflashing that C5 needs a fix or a careful 5 V-from-switch +
+  USB-data setup (decide after checking the schematic). Don't connect both until then.
+- **OWNER REPORT 2026-11-29 (open, not investigated):** the CYD's HOME phone-icon QR (the web-app link) no longer works:
+  scanning it shows an error message the owner can't read because it draws UNDER a modal (shim toast behind an open
+  dialog, see Android "Stage 2" notes). Settings -> Phone key QR untested. The owner paired the dev app from the QR sticker
+  on the device's back instead ("Scanner key saved for b02bc9e9bfb4 (gen 1)").
 - **Next:** item 2 (Classic row, needs a pairing-mode device), item 3 phases, address-type key (native plugin work +
   contract), passive Wi-Fi.
 

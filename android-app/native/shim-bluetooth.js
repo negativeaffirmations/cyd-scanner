@@ -270,6 +270,7 @@
       let svcs = [];
       try{ svcs = (await BLE.getServices({ deviceId:d.id })).services || []; }catch(e){}
       this._services = svcs;
+      this._rediscovered = false;   // getCharacteristic may refresh a stale (cached) list once per connection
       this._chars = new Map();
       this.connected = true;
       remember(d);
@@ -314,7 +315,20 @@
     constructor(server, raw){ this._server = server; this._raw = raw; this.uuid = lc(raw.uuid); this.device = server.device; this.isPrimary = true; }
     async getCharacteristic(uuid){
       if(!this._server.connected) throw domErr("GATT Server is disconnected.", "NetworkError");
-      const raw = (this._raw.characteristics || []).find(c => lc(c.uuid) === lc(uuid));
+      let raw = (this._raw.characteristics || []).find(c => lc(c.uuid) === lc(uuid));
+      // Android keeps a bonded device's service list across connections: after a firmware update that ADDED a
+      // characteristic, the cached list lacks it. Rediscover once per connection, then look again.
+      if(!raw && !this._server._rediscovered && BLE.discoverServices){
+        this._server._rediscovered = true;
+        const id = this._server.device.id;
+        try{
+          await gattOp(() => BLE.discoverServices({ deviceId:id }));
+          const svcs = (await BLE.getServices({ deviceId:id })).services || [];
+          if(svcs.length) this._server._services = svcs;
+          const fresh = svcs.find(s => lc(s.uuid) === this.uuid);
+          if(fresh){ this._raw = fresh; raw = (fresh.characteristics || []).find(c => lc(c.uuid) === lc(uuid)); }
+        }catch(e){}
+      }
       if(!raw) throw domErr("No Characteristics matching UUID " + uuid + " found in Service.", "NotFoundError");
       const key = this.uuid + "|" + lc(uuid);
       let ch = this._server._chars.get(key);

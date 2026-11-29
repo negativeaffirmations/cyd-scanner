@@ -98,8 +98,8 @@ function viaUnits(via){
   const out = [];
   for (let k = 0; k < 8; k++) {
     if (!(via & (1 << k))) continue;
-    const m = k === 0 ? null : (state.fleetMembers || []).find(x => x.slot === k);
-    const name = k === 0 ? (state.scannerName || "this scanner") : (m ? m.name : "member " + k);
+    const m = k === 0 || k === 7 ? null : (state.fleetMembers || []).find(x => x.slot === k);
+    const name = k === 0 ? (state.scannerName || "this scanner") : k === 7 ? "this phone" : (m ? m.name : "member " + k);   // bit 7 = the phone's own scan (phonefeed.js)
     const tail = String(name).split(/[-\s]/).filter(Boolean).pop() || "?";
     out.push({ k, name, letter: tail[0].toUpperCase() });
   }

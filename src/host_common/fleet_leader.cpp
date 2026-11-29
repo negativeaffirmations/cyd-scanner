@@ -1085,7 +1085,7 @@ void printStatus() {
   }
   int own = 0, mem = 0, both = 0;                                  // this cycle's table by "seen by"
   for (int i = 0; i < g_detCount; i++) {
-    if (g_detVia[i] == 1) own++; else if (g_detVia[i] & 1) both++; else mem++;
+    if (g_detVia[i] == 1) own++; else if (g_detVia[i] & 1) both++; else if (g_detVia[i] & 0x7E) mem++;   // phone-only rows (bit 7) not counted
   }
   Serial.printf("[FLT] leader: table %d rows = %d own only + %d members only + %d both\n", g_detCount, own, mem, both);
   for (int i = 0; i < L->st.n; i++) {

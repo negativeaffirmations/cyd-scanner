@@ -7,6 +7,7 @@
 // Name -> sid is learned too (cflo.unitSids: names + Bluetooth device ids), so lists that only know a unit's name or
 // device id (the Scanners dialog) can still colour it.
 import { state } from '../state.js';
+import { phoneScannerId as phoneSid } from './phonelog.js';
 import { esc as escStr } from '../util/dom.js';
 const esc = v => escStr(String(v == null ? "" : v)).replace(/"/g, "&quot;").replace(/'/g, "&#39;");   // also safe inside attributes
 
@@ -92,6 +93,7 @@ export const sidForDevice = id => (id && sids["d:" + id]) || "";
 // Colour of the unit behind a DETS `via` bit: 0 = the connected scanner, k = fleet member slot k.
 export function viaColor(k){
   if(k === 0) return unitColor(state.scannerId);
+  if(k === 7) return unitColor(phoneSid());   // the phone's own scan (phonefeed.js): the phone's scanner id
   const m = (state.fleetMembers || []).find(x => x.slot === k);
   return m && m.sid ? unitColor(m.sid) : UNKNOWN;
 }

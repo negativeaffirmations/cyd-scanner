@@ -59,7 +59,12 @@ extern uint8_t            g_detVia[MAX_DET];
 constexpr int DET_MEMBER_SLOTS = 6;   // = fleet_proto::FLEET_MAX_MEMBERS (static_assert in fleet_leader.cpp)
 extern int8_t             g_detFleetRssi[MAX_DET][DET_MEMBER_SLOTS];
 extern uint16_t           g_detFleetFlags[MAX_DET];
-void clearFleetRssi(int i);           // all member slots of row i -> -128
+void clearFleetRssi(int i);           // all member slots of row i (and its phone RSSI) -> -128
+// The connected phone's own BLE scan (phone_rows.h) as one more display-only "seen by" member: via bit 7, its RSSI
+// beside the members'. Bits 1..6 are the fleet member slots, so bit 7 is free.
+constexpr uint8_t VIA_PHONE = 0x80;
+static_assert(DET_MEMBER_SLOTS + 1 < 8, "via bit 7 is the phone");
+extern int8_t             g_detPhoneRssi[MAX_DET];
 constexpr int MAX_RID = 8;
 extern RemoteId           g_rids[MAX_RID];
 extern int                g_ridStoreCount;

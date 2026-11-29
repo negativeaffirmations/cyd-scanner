@@ -220,6 +220,15 @@ void pushDetections() {
         if (w < 0 || w >= (int)sizeof(per) - pn) break;
         pn += w;
       }
+      if (g.via & VIA_PHONE) {   // the connected phone's own scan (phone_rows.h), bit 7
+        int8_t pr = -128;
+        for (int i = 0; i < g_detCount; i++)
+          if (!memcmp(g_dets[i].mac, g.mac, 6) && g_detPhoneRssi[i] > pr) pr = g_detPhoneRssi[i];
+        if (pr != -128) {
+          int w = snprintf(per + pn, sizeof(per) - pn, "%s7:%d", pn ? "," : "", pr);
+          if (w > 0 && w < (int)sizeof(per) - pn) pn += w;
+        }
+      }
     }
     len += snprintf(row + len, sizeof(row) - len, "\t%s", per);
     if (len < 0 || len >= (int)sizeof(row)) len = sizeof(row) - 1;

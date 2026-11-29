@@ -17,6 +17,7 @@
 #include "webshare.h"
 #include "whitelist.h"
 #include "devinfo.h"
+#include "phone_rows.h"
 
 const char* srcTag(const Detection& d) {
   if (d.source == (uint8_t)Source::BleScan)   return "BLE";
@@ -40,7 +41,8 @@ int                g_detCount = 0;
 uint8_t            g_detVia[MAX_DET];
 int8_t             g_detFleetRssi[MAX_DET][DET_MEMBER_SLOTS];
 uint16_t           g_detFleetFlags[MAX_DET];
-void clearFleetRssi(int i) { memset(g_detFleetRssi[i], 0x80, sizeof(g_detFleetRssi[i])); }   // 0x80 = -128
+int8_t             g_detPhoneRssi[MAX_DET];
+void clearFleetRssi(int i) { memset(g_detFleetRssi[i], 0x80, sizeof(g_detFleetRssi[i])); g_detPhoneRssi[i] = -128; }   // 0x80 = -128
 // Decoded Remote-ID broadcasts (Reply::RemoteId), keyed by emitter MAC. Same lifecycle as g_dets:
 // reset at the top of each requestScan() so it mirrors the current burst.
 RemoteId           g_rids[MAX_RID];
@@ -625,6 +627,7 @@ int buildGroups() {
     if (d.rssi > g.bestRssi) { g.bestRssi = d.rssi; g.rep = i; }
     for (int s = 0; s < DET_MEMBER_SLOTS; s++)                            // a member hears it stronger (display only)
       if (g_detFleetRssi[i][s] > g.bestRssi) g.bestRssi = g_detFleetRssi[i][s];
+    if (g_detPhoneRssi[i] > g.bestRssi) g.bestRssi = g_detPhoneRssi[i];  // the phone hears it stronger (display only)
     if (g.nameIdx < 0 && d.name[0]) g.nameIdx = i;
     if (!g.ie && d.ie_hash) g.ie = d.ie_hash;
     g.flags |= (uint16_t)((d.flags | g_detFleetFlags[i]) & (FLAGS_NOTABLE | FLAGS_DATA));
@@ -1111,6 +1114,7 @@ ScanCycleResult core::runScanCycle() {
     g_detCount = 0; g_ridStoreCount = 0;
     g_deauthRecent = 0; g_evilCount = 0; g_ridCount = 0;   // no stale local C5 events
     fleet::mergeRemote();
+    phonerows::merge();
     fleetOnly = true;
   }
   if (!polled && !fleetOnly) {
@@ -1131,6 +1135,7 @@ ScanCycleResult core::runScanCycle() {
   if (polled) {
     g_linkOk = true; g_lastLinkOkMs = millis();
     fleet::mergeRemote();   // leader: members' rows join this cycle's table (no-op on every other unit)
+    phonerows::merge();     // the connected phone's own BLE scan, after the units' rows (they get first claim on MAX_DET)
   } else {
     g_linkOk = false;       // fleet-only cycle: the view is the members' rows
   }
