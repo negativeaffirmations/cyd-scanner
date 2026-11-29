@@ -85,7 +85,10 @@ public class CfloClassicPlugin extends Plugin {
                 if (BluetoothDevice.ACTION_FOUND.equals(act)) {
                     found++;
                     BluetoothClass c = in.getParcelableExtra(BluetoothDevice.EXTRA_CLASS);
-                    if (c != null) { o.put("cls", c.getDeviceClass()); o.put("major", c.getMajorDeviceClass()); }
+                    if (c != null) {
+                        o.put("cls", c.getDeviceClass()); o.put("major", c.getMajorDeviceClass());
+                        o.put("cod", c.hashCode());   // the full 24-bit Class of Device (hashCode() returns it)
+                    }
                     short rssi = in.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE);
                     if (rssi != Short.MIN_VALUE) o.put("rssi", (int) rssi);
                 } else if (name == null) return;   // a name change without a name is useless

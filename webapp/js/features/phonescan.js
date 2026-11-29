@@ -9,6 +9,7 @@ import { state } from '../state.js';
 import { renderDetList } from './detections.js';
 import { openLiveDetail } from './categories.js';
 import { initPhoneMerge } from './phonemerge.js';
+import { logRows, phoneLogStart, phoneLogEnd } from './phonelog.js';
 import { score, category, TIER } from '../analysis/sigdb.js';
 
 const CAT_NAMES = ["","Flock","Axon","ALPR","Cam","Ring","Raven","Glass","Tracker","Drone","Deauth","Flipper","Skim","Other"];   // categories.js
@@ -69,7 +70,6 @@ function onResult(r){
 }
 
 function paint(){
-  if(paused && running) return;
   const now = Date.now();
   for(const [k, d] of devs) if(now - d.last > AGE_MS) devs.delete(k);
   for(const [k, d] of cdevs) if(now - d.last > CLASSIC_AGE_MS) cdevs.delete(k);
@@ -78,16 +78,20 @@ function paint(){
     const det = { src:"BLE", mac:d.mac, name:d.name || "", uuids:[], cid:0, flags:0 };
     const s = score(det);
     return { tier:s.tier, cat:category(det, s, false), sig:s.label, score:s.score, name:d.name || "", mac:d.mac, rssi:d.rssi,
-             flags:0, cid:classOf(d.cls, d.major), cidHex:"", via:0, sources:[{ tag:"BT", rssi:d.rssi }], classic:true };
+             flags:0, cid:classOf(d.cls, d.major), cidHex:"", via:0, sources:[{ tag:"BTC", rssi:d.rssi }], classic:true,
+             last:d.last, cod:d.cod };
   });
   const rows = [...devs.values()].map(d => {
     const det = { src:"BLE", mac:d.mac, name:d.name || "", uuids:d.uuids || [], cid:d.cid || 0, flags:d.flags || 0 };
     const s = score(det);
     d.score = s; d.cat = category(det, s, false);   // no follow engine on the phone's own scan yet
     return { tier:s.tier, cat:d.cat, sig:s.flagLabel || s.label, score:s.score, name:d.name || "", mac:d.mac, rssi:d.rssi,
-             flags:d.flags || 0, cidHex:d.cidHex || "", via:0, sources:[{ tag:"BLE", rssi:d.rssi }] };
+             flags:d.flags || 0, cidHex:d.cidHex || "", via:0, sources:[{ tag:"BLE", rssi:d.rssi }],
+             last:d.last, uuid:(d.uuids || [])[0] || "" };
   }).concat(classic).sort((a, b) => (b.tier - a.tier) || (b.rssi - a.rssi));   // threats first, like the scanner's list
   lastOut = rows;
+  logRows(rows);   // the phone's own log (phonelog.js): first sight, then every 5 min while heard
+  if(paused && running) return;   // the list stays put; logging above goes on
   const cats = {};
   rows.forEach(r => { if(r.tier >= 1 && r.cat && r.cat < 13) cats[r.cat] = (cats[r.cat] || 0) + 1; });
   const ct = Object.keys(cats).map(c => `${CAT_NAMES[c]} ${cats[c]}`).join(" · ");
@@ -96,7 +100,8 @@ function paint(){
   $("phCount").textContent = (running || classic.length)
     ? (running ? `${nb} BLE device${nb === 1 ? "" : "s"} in the last minute` : "BLE scan off")
       + (classic.length ? ` · ${classic.length} Classic` : "") + " · "
-      + (nThreat ? `${nThreat} threat${nThreat === 1 ? "" : "s"}${ct ? " (" + ct + ")" : ""}` : "no threats") : "";
+      + (nThreat ? `${nThreat} threat${nThreat === 1 ? "" : "s"}${ct ? " (" + ct + ")" : ""}` : "no threats")
+      + (state.phoneLogNow && state.phoneLogNow() ? ` · ${state.phoneLogNow().rows} rows logged` : "") : "";
   renderDetList($("phList"), rows, { mode:"live", empty: running ? "Listening…" : "Not scanning.", onRowClick:openRow });
 }
 
@@ -117,6 +122,7 @@ function addKv(k, v){
 async function classicScan(){
   const c = capi(); if(!c || classicBusy) return;
   classicBusy = true; classicUi();
+  phoneLogStart();   // no-op while a BLE scan already has a file open
   let n = 0;
   const kept = new Set();
   try{
@@ -130,6 +136,7 @@ async function classicScan(){
       if(ev.name) d.name = ev.name;
       if(ev.rssi != null) d.rssi = ev.rssi;
       if(ev.cls != null){ d.cls = ev.cls; d.major = ev.major; }
+      if(ev.cod != null) d.cod = ev.cod;
     });
     $("phMsg").textContent = n < 0 ? "Classic Bluetooth scan did not finish." : `Classic Bluetooth scan: ${kept.size} discoverable Classic device${kept.size === 1 ? "" : "s"}`
       + (n > kept.size ? ` (and ${n - kept.size} BLE-only, left to the BLE scan).` : ".");
@@ -138,6 +145,7 @@ async function classicScan(){
   }
   classicBusy = false; classicUi();
   paint();
+  if(!running) phoneLogEnd();   // a Classic scan on its own is one short file
 }
 function classicUi(){
   const b = $("phClassic"); if(!b) return;
@@ -152,6 +160,7 @@ async function start(){
   try{
     await a.start(onResult);
     running = true;
+    phoneLogStart();
     paintTimer = setInterval(paint, PAINT_MS);
   }catch(e){
     $("phMsg").textContent = "Could not start the scan: " + esc(e && e.message || String(e));
@@ -164,6 +173,8 @@ function stop(){
   a.stop(onResult);
   running = false;
   clearInterval(paintTimer); paintTimer = 0;
+  paint();   // the last rows reach the log
+  if(!classicBusy) phoneLogEnd();
   ui();
 }
 function ui(){
