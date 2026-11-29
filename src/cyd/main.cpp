@@ -25,6 +25,7 @@
 #include "pins.h"
 #include "link_protocol.h"
 #include "../host_common/phone.h"
+#include "../host_common/phone_rows.h"
 #include "../host_common/devkey.h"
 #include "../host_common/fleet.h"
 #include "../host_common/webshare.h"
@@ -3531,6 +3532,7 @@ void setup() {
     Serial.printf("[CYD] fleet client %s, free heap %u\n", up ? "up" : "FAILED", (unsigned)ESP.getFreeHeap());
   } else {
     phone::begin(scannerName());    // CFLO-CYD-<word>, unique per unit (see scannerName)
+    phonerows::loadPrefs();       // "the phone scans BLE" setting (phone_rows.h)
   }
   g_haveOwnMac = phone::ownMac(g_ownMac);  // for self-detection filtering (false on a fleet client: no BLE advert of our own)
   g_linkOk = pingC5();  // check the C5 link so the menu dot is correct before any scan

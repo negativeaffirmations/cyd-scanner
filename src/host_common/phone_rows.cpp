@@ -6,6 +6,8 @@
 #include "phone.h"
 #include "link_protocol.h"
 
+#include <Preferences.h>
+
 using namespace link_protocol;
 
 namespace phonerows {
@@ -26,6 +28,10 @@ static volatile bool g_clear = false;   // set by merge() while unauthed; the ne
 // Diagnostics (written in the NimBLE task, read by the serial command; torn reads are harmless).
 static uint32_t g_frames = 0, g_rowsIn = 0, g_bad = 0, g_full = 0, g_lastMs = 0, g_merged = 0, g_appended = 0;
 static uint8_t  g_lastSeq = 0, g_lastFlags = 0;
+// Phase 3 health: the last frame that said "foreground, unfiltered" and when an unbroken run of them began.
+static constexpr uint32_t PHB_HOLD_MS = 30000, PHB_LOST_MS = 15000;
+static volatile bool g_phBle = false;
+static volatile uint32_t g_fgLastMs = 0, g_fgSinceMs = 0;
 
 static bool sameRow(const Detection& a, const Detection& b) { return a.source == b.source && !memcmp(a.mac, b.mac, 6); }
 
@@ -60,6 +66,10 @@ void onWrite(const uint8_t* data, size_t len) {
   }
   portEXIT_CRITICAL(&g_mux);
   g_frames++; g_lastMs = now; g_lastSeq = data[1]; g_lastFlags = data[2];
+  if ((data[2] & 3) == 3) {
+    if (!g_fgLastMs || now - g_fgLastMs > PHB_LOST_MS) g_fgSinceMs = now;   // a new healthy run
+    g_fgLastMs = now;
+  } else g_fgLastMs = 0;   // screen off / filtered scan: hand BLE back at once
 }
 
 int merge() {
@@ -99,6 +109,33 @@ int merge() {
   return added;
 }
 
+void loadPrefs() {
+  Preferences p;
+  if (p.begin("cydui", true)) { g_phBle = p.getBool("phble", false); p.end(); }
+}
+void setPhoneBle(bool on) {
+  g_phBle = on;
+  Preferences p;
+  if (p.begin("cydui", false)) { p.putBool("phble", on); p.end(); }
+  Serial.printf("[phonerows] phone scans BLE: %s\n", on ? "on" : "off");
+}
+bool phoneBleSetting() { return g_phBle; }
+int phoneBleState() {
+  if (!g_phBle) return 0;
+  const uint32_t now = millis(), last = g_fgLastMs;
+  const bool healthy = phone::authed() && last && now - last <= PHB_LOST_MS && now - g_fgSinceMs >= PHB_HOLD_MS;
+  return healthy ? 2 : 1;
+}
+void adjustPlan(link_protocol::ScanPlan& plan) {
+  if (phoneBleState() != 2) return;
+  if (!(plan.phases & PLAN_VALID)) {   // solo / FULL: every Wi-Fi phase (the fleet's WIFI role template, fleet_link.cpp)
+    plan = ScanPlan{};
+    plan.phases = PLAN_AP24 | PLAN_AP5 | PLAN_PROM24 | PLAN_PROM5 | PLAN_154 | PLAN_VALID;   // 15.4 still needs its source bit
+    plan.prom24Ms = 6000; plan.prom5Ms = 5000; plan.gapMs = 500;
+  }
+  else plan.phases &= (uint8_t)~PLAN_BLE;   // a fleet role keeps its share, minus BLE
+}
+
 void printStatus() {
   int n = 0;
   if (g_rows) {
@@ -108,10 +145,11 @@ void printStatus() {
     portEXIT_CRITICAL(&g_mux);
   }
   Serial.printf("[phonerows] %s, %d live row(s) of %d, frames %lu, rows in %lu, bad %lu, table full %lu, "
-                "last seq %u flags 0x%02X %lu ms ago, merged %lu, phone-only %lu\n",
+                "last seq %u flags 0x%02X %lu ms ago, merged %lu, phone-only %lu, phone-BLE %s\n",
                 phone::authed() ? "phone authed" : "no phone", n, PHONE_ROWS_MAX, (unsigned long)g_frames,
                 (unsigned long)g_rowsIn, (unsigned long)g_bad, (unsigned long)g_full, g_lastSeq, g_lastFlags,
-                (unsigned long)(g_lastMs ? millis() - g_lastMs : 0), (unsigned long)g_merged, (unsigned long)g_appended);
+                (unsigned long)(g_lastMs ? millis() - g_lastMs : 0), (unsigned long)g_merged, (unsigned long)g_appended,
+                g_phBle ? (phoneBleState() == 2 ? "ACTIVE" : "standby") : "off");
 }
 
 }  // namespace phonerows

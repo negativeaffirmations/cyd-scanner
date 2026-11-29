@@ -27,7 +27,8 @@ import { initUnitColors } from './features/unitcolors.js';   // per-scanner colo
 import { enc } from './config.js';
 import { initCacheUI } from './features/cacheui.js?v=20261129a';
 import { initPhoneFiles } from './features/phonefiles.js?v=20261129a';
-import { initPhoneFeed } from './features/phonefeed.js?v=20261129c';   // phone rows to the connected scanner (phone fleet member)   // Data page: the phone's own scan files
+import { initPhoneFeed } from './features/phonefeed.js?v=20261129c';
+import { initPhoneBle } from './features/phoneble.js?v=20261129d';   // Settings: the phone scans BLE for the scanner (fw 0.50.0)   // phone rows to the connected scanner (phone fleet member)   // Data page: the phone's own scan files
 import { initLiveSync } from './features/livesync.js?v=20261126c';   // live copy of the current scan (docs/phone-analysis.md)
 import { initSwitcher } from './features/switcher.js';
 import { initNotify } from './features/notify.js?v=20261127g';   // new module: versioned so it loads fresh with main.js
@@ -158,6 +159,7 @@ initFleet();
 initUnitColors();
 initCacheUI();   // Data page: saved-log cache readout + Clear button
 initPhoneFiles();  // Data page: Phone scans list (features/phonefiles.js)
+initPhoneBle();    // Settings → Device(s) → Phone scans Bluetooth (features/phoneble.js)
 initPhoneFeed();   // phone rows -> the scanner's PHDET (features/phonefeed.js)
 initLiveSync();  // Data page: keep the current scan (+ a leader's fleet file) mirrored into that cache
 initSwitcher({ switchTo, addScanner: connect });   // app-bar Switch scanner + Settings card (features/switcher.js)

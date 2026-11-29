@@ -40,8 +40,14 @@
   (remote.js unitsOf skips bit 7: no fleet slot). Shim: `getCharacteristic` rediscovers once per connection
   (`BLE.discoverServices` + `getServices`) when a UUID is missing (2 new tests, 61 pass). Bench on ZUDIMU: feed on, rows
   via=129 with units {0:-75, 7:-55}, chip "Seen by this phone", merge box hidden.
-  **Next for item 3:** deploy (web + app), FW_VERSION bump + flash the minis / other CYD with phase 1, then phase 3
-  (opt-in "phone does BLE" plan) only if the owner wants it.
+  Phases 1-2 DEPLOYED (web 20261129c). **fw 0.49.0** (phase 1) then **0.50.0** flashed to both minis (SOPAFE leader COM15,
+  client COM10, `xiao_s3_rgb`); ZUDIMU CYD has phase 1 only (off USB) — flash it 0.50.0 when it is back on USB.
+  **Phase 3 BUILT + bench-passed (fw 0.50.0, web 20261129d):** CMD `O:<0|1>` (NVS cydui/phble), STATUS part 3 `phb=`,
+  `phonerows::adjustPlan()` in requestScan (solo/FULL -> the WIFI template inline; a fleet role loses PLAN_BLE), health =
+  foreground frames (hflags 3) for 30 s, lost after 15 s or on a non-foreground frame. Web card `features/phoneble.js`
+  (Settings → Device(s)). Bench on SOPAFE: phb 1 -> 2 after ~30 s; then BLE count 19 = the phone's 19 live rows, all
+  phone-only (+19/cycle), merges stopped (C5 BLE off); phone scan stopped -> phb 1 after 15 s, own BLE rows back.
+  While active the unit's GATT identification reads pause (they need its BLE).
 - **OWNER 2026-11-29:** ZUDIMU's C5 is OUT OF SERVICE for reflashing (see below; a data-only USB cable with the bridge switch
   on would be the way back). The owner is considering dropping the CYD build altogether (RAM limits + wiring vs the minis).
 - **HARDWARE 2026-11-29:** a spark while wiring ZUDIMU's C5 DevKit; afterwards that C5 gets NO power from its own USB port

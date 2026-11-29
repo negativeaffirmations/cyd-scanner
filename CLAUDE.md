@@ -599,6 +599,13 @@ back (5 GHz included). Things that matter, learned the hard way:
     only when authed. **Audit:** every phone-made change to card files / whitelist / DB, and each rekey, writes
     `{"epoch","ms","lat","lon","evt":"phonecfg","op":"upload|delete|rename|mkdir|wladd|wlrm|reload|rekey"[,"path","to"]}`
     to the active log stream (`logPhoneCfg()`; readers skip it by `evt`).
+  - `…0008` PHDET (write / write-NR, authed only; fw 0.49.0) — the phone's OWN BLE scan (Android app, `features/phonefeed.js`)
+    as `[ver=1][seq][hflags][cnt]` + cnt raw `Detection` rows (3 per write); `src/host_common/phone_rows.*` merges them as a
+    display-only "seen by" member: DETS via **bit 7** + per-unit `7:<rssi>`, never in the SD log / follow / uniq / fleet
+    forwarding (they need bit 0); TTL 20 s; serial `phonerows`. **fw 0.50.0** opt-in CMD `"O:<0|1>"` (NVS `cydui/phble`,
+    STATUS part 3 `phb=` 0 off / 1 standby / 2 active; web Settings → Device(s) "Phone scans Bluetooth"): after 30 s of
+    foreground frames (hflags 3) the unit's plan drops BLE (solo: all-Wi-Fi plan), back after 15 s without one. Android
+    caches a bonded device's GATT list: the shim rediscovers once when a characteristic is missing.
   - **Discovery gotcha (fixed):** NimBLE 2.x has scan response OFF by default, and the
     128-bit service UUID fills the adv packet, so the name overflows. We call
     `enableScanResponse(true)` + set the name in the scan response, and the web app
