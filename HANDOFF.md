@@ -31,8 +31,14 @@
   `engine.presentDevices(7 min)`. Display only. Bench: 2 of 21 (weak random addresses). Committed on branch `phone-scan`.
 - **Logging contract:** proposal posted on the bridge 2026-11-28 21:40 (phone = own scanner_id with the
   locally-administered bit, `scanner_kind:"phone"`, `src:"BT"` + `cod` for Classic, `ms` since scan start, own file
-  per phone scan, kept separate from fleet files). WAIT for scan-analyzer's reply before building the logger.
-- **Next:** log the phone's rows (NDJSON, own meta / scanner_id - needs a
+  per phone scan, kept separate from fleet files). scan-analyzer APPROVED 22:00 (owner-approved, no contract change) with
+  `src:"BTC"` (not "BT") and "never epoch:0"; nice-to-have later: an address-type key (Android 14 getAddressType()).
+- **Phone logger BUILT (`760f3ef`):** `features/phonelog.js` (scanner_id in localStorage `cflo.phoneSid`, file
+  `/phone/YYYYMMDD-HHMMSS.jsonl` in the log cache, flushed every 5 s, own geolocation watch while a file is open);
+  loglines.js collects `state.phoneLogFiles()` with or without a scanner. Bench run 21:45:30-21:46:50: rows logged on
+  the phone; server receipt ASKED of scan-analyzer (not yet confirmed). Not yet: phone files in the Data page list /
+  download / .cflo, `lastseen` lines.
+- **Next:** confirm the upload with scan-analyzer, then (NDJSON, own meta / scanner_id - needs a
   scan-analyzer contract addition via REMOTE.md), background (screen-off needs filtered scans), fleet merge (phone-side
   first; firmware "virtual member" later), manual Classic BT button, passive Wi-Fi. Then commit + deploy (push to main
   also builds an app release).
