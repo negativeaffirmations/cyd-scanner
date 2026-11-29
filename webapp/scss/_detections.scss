@@ -84,6 +84,9 @@
 .detrow .r2sub { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:ui-monospace,monospace; }
 // BLE company maker label on a live row (shown in addition to the MAC) — subtle accent, non-mono.
 .detrow .r2sub .mk { color:$color-accent; font-family:inherit; }
+// Vendor line (detections.js vendorOf): on EVERY row, one line high, so all rows keep the same height. "Unknown vendor" dims.
+.detrow .rv { font-size:.72rem; color:$color-accent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.detrow .rv.none { color:$color-text-muted; opacity:.7; }
 
 // --- Scanner threat-counter strip (compact, horizontally scrollable) ------------------------------
 .scancounts { display:flex; gap:6px; overflow-x:auto; padding:2px 0 8px; -webkit-overflow-scrolling:touch; }

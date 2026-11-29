@@ -61,6 +61,18 @@
     `LOG_ATYPE = true`** since scan-analyzer OKed `"atype":"public"|"random"` (bridge 2026-11-29 13:10; BLE rows + lastseen). Wi-Fi rows: only results <= 10 s old, timed by Android's own timestamp (their ask), polled every 3 s (web 20261129f).
   - **First real Classic row:** the PC (Windows discoverable while its Bluetooth settings page is open) -> `BTC` row with
     `cod` 2752772 (Computer) + its lastseen, file `/phone/20261129-122343.jsonl`. Asked scan-analyzer to check its BTC handling.
+- **2026-11-29 afternoon: fleet WALK (SOPAFE + BEMOPU fw 0.50.0, release app 0.1.46 / web 20261129g, phone scan on, "phone
+  scans Bluetooth" ON for SOPAFE; reviewed by scan-analyzer, bridge 14:30):** phone file clean (no epoch:0, ms in order, all
+  placed); 231 MACs heard by phone + SOPAFE = one device each; fleet orow no gaps; all live posts 200. SOPAFE BLE went quiet only
+  while the owner had the phone out (pocketed = filtered background scan = BLE stays on the unit): correct.
+  **Bug found + fixed:** 0 atype on the walk: CI never ran patch-package (package.json had no `postinstall`; the command that
+  added it was chained after a failed one). Fixed in `c30d9b2` + `test/patches.test.mjs` fails the build if the patch is
+  missing. **fw 0.50.1** `{"evt":"phoneble","on":1|0[,"why":"screen|silent|phone|setting"]}` at each handover (scan-analyzer's
+  ask; no contract change; their ingest change waits for the owner there). Flashed SOPAFE only; **BEMOPU still 0.50.0** (its S3
+  wasn't on USB). Bench: on:1 14:20:17, on:0 screen 14:20:23 (owner locked right after), on:1 14:21:32 (= 30 s lock + 30 s hold).
+- **Web 20261129h:** every list row (live, phone, Explore) has a vendor line under the MAC line (`detections.js vendorOf`: BLE company,
+  else IEEE maker of a non-random MAC, else "Unknown vendor" dimmed; random = phone atype 1, or BLE top bits 01 without a type);
+  the maker lists now load with the first rendered list. BEMOPU flashed 0.50.1 (both minis now 0.50.1).
 - **OWNER 2026-11-29:** ZUDIMU's C5 is OUT OF SERVICE for reflashing (see below; a data-only USB cable with the bridge switch
   on would be the way back). The owner is considering dropping the CYD build altogether (RAM limits + wiring vs the minis).
 - **HARDWARE 2026-11-29:** a spark while wiring ZUDIMU's C5 DevKit; afterwards that C5 gets NO power from its own USB port

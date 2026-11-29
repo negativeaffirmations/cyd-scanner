@@ -120,6 +120,24 @@ export function onDets(ev){
 const srcClass  = {"2.4":"src24", "5G":"src5", "BLE":"srcble", "PRB":"srcprb", "154":"src154"};  // row tint
 const pillClass = {"2.4":"p24",   "5G":"p5",  "BLE":"pble",   "PRB":"pprb",   "154":"p154"};    // band pill
 
+// Who made a row's device, for its vendor line: the BLE company (the scanner's label, else the Bluetooth SIG list), else
+// the IEEE maker of the MAC's prefix (analysis/vendors.js; both lists load on first use, "…" until then). Never for a made-up
+// address: locally administered (makerFor), random by the phone's address type, or a BLE address in the rotating-private
+// range (top bits 01) when no type is known -- the firmware's vendor rule (groupName). "" = unknown.
+function vendorOf(r, viewer){
+  const v = state.vendors;
+  // Explore rows carry the raw 4-hex id; live rows a label (or cidHex); a phone Classic row's cid is its device class, not a maker.
+  const hex = viewer ? r.cid : r.cidHex;
+  const mk = r.classic ? "" : (!viewer && r.cid) || (hex && /^[0-9a-f]{1,4}$/i.test(hex) && !/^0+$/.test(hex) && v ? v.companyFor(hex) : "");
+  if (mk === null) return "…";
+  if (mk && !/^0x[0-9a-f]+$/i.test(mk)) return mk;
+  const ble = viewer ? r.source === "BLE" : (r.sources || []).some(s => s.tag === "BLE");
+  const b0 = parseInt(String(r.mac || "").slice(0, 2), 16);
+  if (r.atype === 1 || (ble && r.atype == null && (b0 & 0xC0) === 0x40)) return "";
+  const m = v && r.mac ? v.makerFor(r.mac) : "";
+  return m === null ? "…" : m || "";
+}
+
 // Shared detection-row renderer (live list + Explore viewer): TALL, 2-line, whole-row tappable ->
 // opts.onRowClick(row). Line 1 = name (+ follow/flag markers) and strongest RSSI; line 2 = source
 // pills + MAC (+ channel / timecode for viewer rows). Same .detrow styling for both so the two lists
@@ -142,10 +160,7 @@ export function renderDetList(el, rows, opts){
       `<span class="via" style="background:${viaColor(u.k)}" title="Seen by ${esc(u.name)}">${esc(u.letter)}</span>`).join("") + `</span>` : "";
     const sc = srcs.length ? (srcClass[srcs[0].tag] || "") : "";  // tint row by strongest source
     const extra = [esc(r.mac || "")];
-    // BLE company maker, in addition to the MAC: the scanner's label, else the full Bluetooth SIG list (analysis/vendors.js,
-    // loaded on first use; the live list repaints every cycle, so it shows up once the list has arrived).
-    const mk = r.cid || (!viewer && r.cidHex && !/^0+$/.test(r.cidHex) && state.vendors ? state.vendors.companyFor(r.cidHex) || "" : "");
-    if (!viewer && mk) extra.push(`<span class="mk">${esc(mk)}</span>`);
+    const vd = vendorOf(r, viewer);
     if (viewer && r.channel) extra.push("ch"+esc(r.channel));
     if (viewer) extra.push(fmtTimecode(r));
     const tt = threatTag(r);
@@ -154,6 +169,7 @@ export function renderDetList(el, rows, opts){
            `<div class="detmain">`+
              `<div class="r1"><span class="nm t${tn}">${nm}</span><span class="rssi">${r.rssi} dBm</span></div>`+
              `<div class="r2"><span class="sigcol">${pills}${roles}${vias}</span><span class="r2sub">${extra.filter(Boolean).join("  ·  ")}</span></div>`+
+             `<div class="rv${vd ? "" : " none"}">${vd ? esc(vd) : "Unknown vendor"}</div>`+   // always there: rows keep one height
              (tt ? `<div class="r3">${tt}</div>` : "")+   // the threat itself (threattag.js), only on threat / alerted rows
            `</div></div>`;
   }).join("");
