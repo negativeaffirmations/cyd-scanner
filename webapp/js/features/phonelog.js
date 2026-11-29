@@ -63,7 +63,7 @@ export function phoneLogStart(){
   const t0 = Date.now();
   const fid = hex(crypto.getRandomValues(new Uint8Array(4)));
   cur = { sid:phoneScannerId(), fid, path:`/phone/${stamp(t0)}.jsonl`, t0, parts:[], pending:[], seen:new Map(), rows:0 };
-  cur.pending.push(JSON.stringify({ evt:"meta", scanner_id:cur.sid, fw:fwTag(), db_gen:DB_GEN, file_id:fid, scanner_kind:"phone" }) + "\n");
+  cur.pending.push(JSON.stringify({ evt:"meta", scanner_id:cur.sid, fw:fwTag(), db_gen:DB_GEN, file_id:fid, scanner_kind:"phone", start:"user" }) + "\n");
   startFix();
   flushTimer = setInterval(flush, FLUSH_MS);
 }
