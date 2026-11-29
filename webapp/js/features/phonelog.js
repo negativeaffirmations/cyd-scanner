@@ -16,7 +16,7 @@ import { put } from '../data/logcache.js';
 import { DB_GEN, TIER, F, uuidKey } from '../analysis/sigdb.js';
 
 // "atype" (public / random LE address) on BLE rows: proposed to scan-analyzer 2026-11-29 11:40, written once they agree.
-const LOG_ATYPE = false;
+const LOG_ATYPE = true;   // agreed by scan-analyzer 2026-11-29 13:10 (BLE rows + their lastseen; never BTC / Wi-Fi)
 const RELOG_MS = 5 * 60000, DEPART_MS = 60000, FLUSH_MS = 5000, FIX_LIVE_MS = 10000, KEEP_FILES = 8;
 
 function lsGet(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } }
@@ -123,6 +123,7 @@ function departures(f, now, all){
     addPos(o, now);
     o.evt = "lastseen"; o.src = key.slice(0, i); o.mac = key.slice(i + 1);
     o.first_ms = Math.max(0, s.first - f.t0); o.last_ms = Math.max(0, s.heard - f.t0); o.rssi_max = s.rmax;
+    if(LOG_ATYPE && o.src === "BLE" && (s.atype === 0 || s.atype === 1)) o.atype = s.atype ? "random" : "public";
     f.pending.push(JSON.stringify(o) + "\n");
   }
 }
@@ -136,6 +137,7 @@ export function logRows(rows){
     const key = src + "|" + r.mac;
     let s = f.seen.get(key);
     if(!s){ s = { logged:0, heard:0, first:r.last, rmax:-127, present:true }; f.seen.set(key, s); }
+    if(r.atype === 0 || r.atype === 1) s.atype = r.atype;
     const fresh = r.last > s.heard;
     if(fresh){
       if(!s.present){ s.present = true; s.first = r.last; s.rmax = -127; }   // back after a departure: a new presence period
@@ -144,7 +146,8 @@ export function logRows(rows){
     }
     if(s.logged && (!fresh || now - s.logged < RELOG_MS)) continue;   // nothing new, or logged recently
     s.logged = now;
-    const o = { epoch:localEpoch(now), ms:now - f.t0 };
+    const t = r.wsrc ? Math.max(r.last, f.t0) : now;   // a passive Wi-Fi row: when Android heard the AP (<= 10 s before this read; never before the file began)
+    const o = { epoch:localEpoch(t), ms:t - f.t0 };
     addPos(o, now);
     o.src = src; o.mac = r.mac; o.rssi = r.rssi;
     if(r.wsrc && r.ch) o.ch = r.ch;

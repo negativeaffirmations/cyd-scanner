@@ -49,7 +49,7 @@ import { initServerMap } from './features/servermap.js?v=20261121b';   // new mo
 import { initDisconnect, disconnectScanner } from './features/disconnect.js?v=20261126a';   // new module: versioned so it loads fresh with main.js
 import { initUnitRole } from './features/unitrole.js?v=20261126b';
 import { initMoreList } from './features/morelist.js?v=20261127a';   // live list past the top 12, from the live log copy
-import { initPhoneScan } from './features/phonescan.js?v=20261129e';   // Phone page: the phone's own BLE scan (app only)
+import { initPhoneScan } from './features/phonescan.js?v=20261129f';   // Phone page: the phone's own BLE scan (app only)
 import { initGattView } from './features/gattview.js?v=20261127a';   // device popup: what a GATT read identified   // new module: remembers each unit's fleet role for the app's chooser
 import { openFiles, closeFiles, onFilesClosed, fsUp, fsRefresh, fsMkdir, fsListClick, fsDownload, fsRename, fsDelete, fsUpload } from './features/files.js';
 

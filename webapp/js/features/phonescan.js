@@ -37,7 +37,9 @@ let running = false, paused = false, paintTimer = 0;   // paused: the list stays
 const api = () => window.__cfloApp && window.__cfloApp.phoneScan;
 // Passive Wi-Fi (phone-only mode: no scanner connected, whose C5 covers Wi-Fi far better): Android's CACHED scan results,
 // read through the app's CfloWifi plugin every WIFI_POLL_MS. The phone never scans Wi-Fi itself (no transmission).
-const WIFI_POLL_MS = 10000, WIFI_MAX_AGE_MS = 120000;
+// Only results Android heard <= WIFI_FRESH_MS ago are taken, timed by their own timestamp (d.last), so the log places
+// an AP where the phone was when Android heard it (agreed with scan-analyzer 2026-11-29); they stay listed 2 min.
+const WIFI_POLL_MS = 3000, WIFI_FRESH_MS = 10000, WIFI_MAX_AGE_MS = 120000;
 const wdevs = new Map();       // bssid -> {mac, name, rssi, freq, last}
 let wifiTimer = 0, wifiNote = "";
 const wapi = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CfloWifi;
@@ -54,7 +56,7 @@ async function pollWifi(){
   wifiNote = isFinite(newest) && newest > WIFI_MAX_AGE_MS ? `Android's last Wi-Fi scan ${Math.round(newest / 60000)} min ago` : "";
   for(const it of r.items || []){
     const band = wifiBand(it.freq), mac = String(it.bssid || "").toUpperCase();
-    if(!band || !mac || it.ageMs > WIFI_MAX_AGE_MS) continue;
+    if(!band || !mac || it.ageMs > WIFI_FRESH_MS) continue;
     const heard = now - it.ageMs;
     let d = wdevs.get(mac);
     if(!d){ d = { mac }; wdevs.set(mac, d); }
