@@ -17,6 +17,7 @@
 #include "host_core.h"
 #include "host_log.h"
 #include "whitelist.h"
+#include "phone_rows.h"
 
 using namespace fleet::detail;
 
@@ -85,8 +86,9 @@ struct ClientSt {
   // P5 forwarding
   uint16_t fwdCycle;
   uint16_t fwdStart;                   // where the last capped cycle stopped: the next one resumes there (no starving)
+  uint32_t phoneFwdMs;                 // phase 4: phone rows updated after this go to the leader next cycle
   uint16_t lastDets;                   // rows of the last successful cycle (MStat.dets; steady across a busy miss)
-  uint32_t rowsSent, framesSent, ridFrames;
+  uint32_t rowsSent, framesSent, ridFrames, phoneRowsSent;
   // fw 0.36.0: the leader's fleet-wide threat readout (Msg::Threats) + the millis() it arrived (0 = none yet)
   Threats  thr;
   uint32_t thrAtMs;
@@ -900,8 +902,8 @@ void printStatus() {
                 timeSource(), (unsigned long)epochLocal(), phone::tzOffsetMin(), (int)f.src, f.live ? " live" : "",
                 (unsigned long)(f.ageMs / 1000), C->haveTime ? (timeFresh() ? "fresh" : "stale") : "none",
                 C->havePos ? "yes" : "none", (unsigned)C->nSelf);
-  Serial.printf("[FLT] client: forwarded %lu rows in %lu frames, %lu RID frames\n", (unsigned long)C->rowsSent,
-                (unsigned long)C->framesSent, (unsigned long)C->ridFrames);
+  Serial.printf("[FLT] client: forwarded %lu rows in %lu frames, %lu RID frames, %lu phone rows\n", (unsigned long)C->rowsSent,
+                (unsigned long)C->framesSent, (unsigned long)C->ridFrames, (unsigned long)C->phoneRowsSent);
   Serial.printf("[FLT] client: fleet whitelist %d rule(s) from the leader (%lu list(s) applied), own %d\n",
                 whitelist::fleetCount(), (unsigned long)C->wlLists, whitelist::count());
   if (g_lf) {                                                      // P6 item 6: log store-and-forward
@@ -992,6 +994,17 @@ void forwardCycle() {
     delay(5);
     if (sendSealed(C->leaderMac, g_fwdBuf, sizeof(RidBatchHdr) + nr * sizeof(RemoteId), Msg::RidBatch, C->sess,
                    C->txSeq, C->sk)) C->ridFrames++;
+  }
+  // Phase 4: the rows this unit's phone sent since the last cycle (the phone already sends only new / changed rows plus
+  // a 10 s refresh), one frame per cycle; the leader shows them as phone rows. An older leader ignores the message.
+  const int np = phonerows::takeFresh((Detection*)(g_fwdBuf + sizeof(DetBatchHdr)), per, C->phoneFwdMs);
+  C->phoneFwdMs = now;
+  if (np) {
+    DetBatchHdr* h = (DetBatchHdr*)g_fwdBuf;
+    h->cycle = C->fwdCycle; h->idx = 0; h->cnt = (uint8_t)np;
+    delay(5);
+    if (sendSealed(C->leaderMac, g_fwdBuf, sizeof(DetBatchHdr) + np * sizeof(Detection), Msg::PhoneBatch, C->sess,
+                   C->txSeq, C->sk)) C->phoneRowsSent += np;
   }
 }
 

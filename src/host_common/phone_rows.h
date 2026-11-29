@@ -21,6 +21,11 @@ void onWrite(const uint8_t* data, size_t len);
 // table while no phone is authenticated. Returns the rows appended (devices only the phone hears).
 int merge();
 
+// Phase 4 (fleet): a client forwards its phone's fresh rows to the leader (Msg::PhoneBatch, fleet_client.cpp), the
+// leader stores them here too (they stay when the leader has no phone of its own) and merges them as phone rows.
+void ingestFleet(const uint8_t* rows, int cnt);                        // leader: cnt raw Detections from a member
+int  takeFresh(link_protocol::Detection* out, int max, uint32_t sinceMs);   // client: this unit's phone rows updated after sinceMs
+
 // Serial "phonerows" diagnostic.
 void printStatus();
 

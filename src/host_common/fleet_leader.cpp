@@ -16,6 +16,7 @@
 #include "host_core.h"
 #include "host_log.h"
 #include "whitelist.h"
+#include "phone_rows.h"
 #include <WiFi.h>
 #include <esp_heap_caps.h>
 #include <esp_random.h>
@@ -543,7 +544,11 @@ void assignRoles() {
   // c5LinkAgeMs() leaves out time loop() spent blocked in a phone transfer (no C5 poll then), so a download no longer
   // drops everyone to FULL (field 11-01), while a C5 that really dies still ages out between/after transfers.
   const bool ownC5Up = c5LinkAgeMs() < LINK_STICKY_MS;
-  if (L->planMode != PLANMODE_OFF && np >= 1 && (g_srcMask & MASK_BLE) && ownC5Up) {
+  // Phase 4 (phone fleet member): while the leader's own phone covers BLE (opt-in "phone scans Bluetooth" active, see
+  // phone_rows.h), nobody needs the BLE role: the leader takes a Wi-Fi share too (with one member: leader 5 GHz, member
+  // 2.4 GHz; with two: members split the bands, leader full Wi-Fi). Back to the BLE layout as soon as the phone hands back.
+  const bool phoneBle = phonerows::phoneBleState() == 2;
+  if (L->planMode != PLANMODE_OFF && np >= 1 && ((g_srcMask & MASK_BLE) || phoneBle) && ownC5Up) {
     int wifi[FLEET_MAX_MEMBERS], nw = 0;
     for (int k = 0; k < np; k++) {
       const uint8_t m = L->rt[pres[k]].srcMask;
@@ -559,6 +564,11 @@ void assignRoles() {
         roles[wifi[1 - five]] = PLANROLE_WIFI24;
         if (!(L->rt[wifi[five]].srcMask & MASK_WIFI5)) { roles[wifi[0]] = PLANROLE_WIFI; roles[wifi[1]] = PLANROLE_FULL; }
       }                                                            // 3rd+ Wi-Fi-capable member: FULL
+      if (phoneBle) {
+        const bool own5 = (g_srcMask & MASK_PROBE) && (g_srcMask & MASK_WIFI5);
+        if (nw == 1 && own5) { leaderRole = PLANROLE_WIFI5; roles[wifi[0]] = PLANROLE_WIFI24; }
+        else leaderRole = PLANROLE_WIFI;                           // 2+ members already split the bands (or no 5 GHz here)
+      }
     }
   }
   for (int i = 0; i < L->st.n && L->planMode != PLANMODE_OFF; i++) // M:o overrides, for members that count ("everyone full" beats them)
@@ -593,6 +603,17 @@ bool sameDet(const Detection& a, const Detection& b) {
   if (a.source != b.source || memcmp(a.mac, b.mac, 6)) return false;
   if (a.source == (uint8_t)Source::Ieee802154 && !(a.flags & FLAG_154_EXTENDED)) return a.panId == b.panId;
   return true;
+}
+
+// fw 0.51.0 (phone fleet member, phase 4): rows of the phone connected to member i, DetBatch layout. They join the
+// leader's phone-row table (phone_rows.cpp) and merge as phone rows (via bit 7), not as that member's rows.
+void onPhoneBatch(const Rx& f) {
+  int i = findMac(f.mac);
+  if (i < 0 || f.len < sizeof(DetBatchHdr) + TAG_LEN) return;
+  const uint8_t cnt = ((const DetBatchHdr*)f.data)->cnt;
+  if (!batchOk(i, f, sizeof(DetBatchHdr), sizeof(Detection), cnt, DETS_PER_V2)) return;
+  L->rt[i].lastRxMs = millis();
+  phonerows::ingestFleet(f.data + sizeof(DetBatchHdr), cnt);
 }
 
 void onDetBatch(const Rx& f) {
@@ -871,6 +892,7 @@ void onFrame(const Rx& f) {
     case Msg::JoinAck: onJoinAck(f); break;
     case Msg::MStat:   onMStat(f); break;
     case Msg::DetBatch: onDetBatch(f); break;
+    case Msg::PhoneBatch: onPhoneBatch(f); break;
     case Msg::RidBatch: onRidBatch(f); break;
     case Msg::LogRows: onLogRows(f); break;
     default: break;                    // Probe/Join/Sync/Ctrl are leader -> client only

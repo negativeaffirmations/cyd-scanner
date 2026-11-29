@@ -24,6 +24,7 @@ constexpr int8_t   FLEET_TXPWR_QDBM = 32;
 enum class Msg : uint8_t { Probe = 0x01, Hello = 0x02, Join = 0x03, JoinAck = 0x04,
                            Sync = 0x10, Plan = 0x11, Ctrl = 0x12, Irks = 0x13, Threats = 0x14, Wlist = 0x15,
                            MStat = 0x20, DetBatch = 0x21, RidBatch = 0x22, LogRows = 0x23, LogAck = 0x24,
+                           PhoneBatch = 0x25,   // fw 0.51.0: a member's PHONE rows (DetBatchHdr layout); older leaders ignore it
                            DbgPing = 0xF0, DbgPong = 0xF1 };   // Dbg*: P1 bench frames, sent only under -DFLEET_DEBUG
 enum CtrlOp : uint8_t { CTRL_RELEASE = 1, CTRL_UNJOIN = 2, CTRL_NEWSESSION = 3, CTRL_SETCH = 4 };
 enum PlanRole : uint8_t { PLANROLE_FULL = 0, PLANROLE_WIFI = 1, PLANROLE_WIFI24 = 2, PLANROLE_WIFI5 = 3, PLANROLE_BLE = 4 };   // scan-plan role (not fleet::ROLE_*)
