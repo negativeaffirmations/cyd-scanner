@@ -73,15 +73,15 @@ button:disabled {
   line-height: 1;
 }
 
-#scanBtn.rec {
+#scanBtn.rec, #phStart.rec {
   background: #aa00aa;
 }
 
-#scanBtn.scanning {
+#scanBtn.scanning, #phStart.scanning {
   background: #a1222b;
 }
 
-#pauseBtn.paused {
+#pauseBtn.paused, #phPause.paused, #phClassic.paused {
   background: #aa00aa;
 }
 

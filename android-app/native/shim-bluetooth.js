@@ -113,30 +113,53 @@
     }else if(bgPaused){
       bgPaused = false;
       const subs = [...scanSubs]; scanSubs.clear();
-      subs.forEach(f => scanSub(f).catch(() => {}));
+      subs.forEach(f => scanSub(f, openSubs.has(f)).catch(() => {}));
     }
   });
-  async function scanSub(fn){
+  // An "open" subscriber (the phone's own BLE scan, __cfloApp.phoneScan) needs every advert: while one exists the
+  // shared scan runs unfiltered and the other subscribers still get only our scanners' adverts.
+  const openSubs = new Set();
+  let scanOpen = false;
+  const scanOpts = () => scanOpen ? { allowDuplicates:true, scanMode:2 } : { services:[SVC], allowDuplicates:true, scanMode:2 };
+  const isOurs = r => Array.isArray(r && r.uuids) && r.uuids.some(u => String(u).toLowerCase() === SVC);
+  function rescanIfModeChanged(){
+    if(!scanning || scanOpen === (openSubs.size > 0)) return;
+    scanOpen = openSubs.size > 0;
+    BLE.stopLEScan().catch(() => {}).then(() => scanning ? BLE.requestLEScan(scanOpts()) : 0).catch(() => {});
+  }
+  async function scanSub(fn, open){
+    if(open) openSubs.add(fn);
     scanSubs.add(fn);
+    rescanIfModeChanged();
     if(stopTimer){ clearTimeout(stopTimer); stopTimer = 0; }
     if(appBg){ bgPaused = true; return; }   // starts when the app is back on screen
     if(scanning) return;
     if(!scanStarting) scanStarting = (async () => {
       await init();
-      if(!scanHandle) scanHandle = C.addListener("BluetoothLe", "onScanResult", r => { scanSubs.forEach(f => { try{ f(r); }catch(e){} }); });
-      await BLE.requestLEScan({ services:[SVC], allowDuplicates:true, scanMode:2 });
+      if(!scanHandle) scanHandle = C.addListener("BluetoothLe", "onScanResult", r => {
+        const ours = !scanOpen || isOurs(r);
+        scanSubs.forEach(f => { if(ours || openSubs.has(f)){ try{ f(r); }catch(e){} } });
+      });
+      scanOpen = openSubs.size > 0;
+      await BLE.requestLEScan(scanOpts());
       scanning = true;
       clearInterval(renewTimer);
       renewTimer = setInterval(() => {
         if(!scanning) return;
-        BLE.stopLEScan().catch(() => {}).then(() => scanning ? BLE.requestLEScan({ services:[SVC], allowDuplicates:true, scanMode:2 }) : 0).catch(() => {});
+        BLE.stopLEScan().catch(() => {}).then(() => scanning ? BLE.requestLEScan(scanOpts()) : 0).catch(() => {});
       }, RENEW_MS);
     })().finally(() => { scanStarting = null; });
     try{ await scanStarting; }
-    catch(e){ scanSubs.delete(fn); throw e; }
+    catch(e){ scanSubs.delete(fn); openSubs.delete(fn); throw e; }
+    rescanIfModeChanged();   // an open subscriber arrived while a filtered scan was starting
     if(!scanSubs.size) scanStopSoon();   // everyone left while it was starting
   }
-  function scanUnsub(fn){ scanSubs.delete(fn); if(!scanSubs.size) scanStopSoon(); }
+  function scanUnsub(fn){
+    const wasOpen = openSubs.delete(fn);
+    scanSubs.delete(fn);
+    if(!scanSubs.size) scanStopSoon();
+    else if(wasOpen) rescanIfModeChanged();
+  }
   function scanStopSoon(){
     if(stopTimer) return;
     stopTimer = setTimeout(() => {
@@ -401,7 +424,32 @@
   try{ Object.defineProperty(navigator, "bluetooth", { value:bluetooth, configurable:true }); }
   catch(e){ navigator.bluetooth = bluetooth; }
   window.BluetoothDevice = ShimDevice;
-  window.__cfloApp = Object.assign(window.__cfloApp || {}, { ble:true, bleLink: {
+  // The phone's own BLE scan (webapp features/phonescan.js): fn(result) gets every advert the phone hears, in the
+  // plugin's shape {device:{deviceId,name}, localName, rssi, txPower, uuids, manufacturerData, serviceData} (hex).
+  // Foreground only for now: the shared scan pauses in the background like the presence scan.
+  const phoneScan = {
+    async start(fn){ await init(); await scanSub(fn, true); },
+    stop(fn){ if(scanSubs.has(fn)) scanUnsub(fn); },
+  };
+  // Classic Bluetooth discovery (CfloClassicPlugin.java), one user-started ~12 s inquiry: onFound({mac, name, cls,
+  // major, rssi}) per device (again when a name arrives later); resolves with the count when the inquiry ends.
+  const classicScan = C.Plugins.CfloClassic ? {
+    async discover(onFound){
+      await init();   // the Bluetooth permissions
+      const P = C.Plugins.CfloClassic;
+      const hf = await P.addListener("found", ev => { try{ onFound(ev); }catch(e){} });
+      let doneRes;
+      const done = new Promise(res => { doneRes = res; });
+      const hd = await P.addListener("done", ev => doneRes(ev && ev.count || 0));   // a handle or a promise of one
+      try{ await P.discover(); }
+      catch(e){ hf.remove(); if(hd) hd.remove(); throw e; }
+      const n = await Promise.race([done, new Promise(res => setTimeout(() => res(-1), 30000))]);
+      hf.remove(); if(hd) hd.remove();
+      return n;
+    },
+    cancel(){ return C.Plugins.CfloClassic.cancel().catch(() => {}); },
+  } : null;
+  window.__cfloApp = Object.assign(window.__cfloApp || {}, { ble:true, phoneScan, classicScan, bleLink: {
     events: linkEvents,
     // Every scanner this app holds a link to, disconnected the normal way (the web app sees gattserverdisconnected).
     disconnectAll(){ devices.forEach(d => { if(d.gatt.connected) d.gatt.disconnect(); }); },
