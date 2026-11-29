@@ -15,6 +15,8 @@ import { state } from '../state.js';
 import { put } from '../data/logcache.js';
 import { DB_GEN, TIER, F, uuidKey } from '../analysis/sigdb.js';
 
+// "atype" (public / random LE address) on BLE rows: proposed to scan-analyzer 2026-11-29 11:40, written once they agree.
+const LOG_ATYPE = false;
 const RELOG_MS = 5 * 60000, DEPART_MS = 60000, FLUSH_MS = 5000, FIX_LIVE_MS = 10000, KEEP_FILES = 8;
 
 function lsGet(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } }
@@ -130,7 +132,7 @@ export function logRows(rows){
   const now = Date.now();
   for(const r of rows){
     if(!r.last) continue;
-    const src = r.classic ? "BTC" : "BLE";
+    const src = r.classic ? "BTC" : r.wsrc || "BLE";   // wsrc: a passive Wi-Fi AP row ("2.4" / "5G", phonescan.js)
     const key = src + "|" + r.mac;
     let s = f.seen.get(key);
     if(!s){ s = { logged:0, heard:0, first:r.last, rmax:-127, present:true }; f.seen.set(key, s); }
@@ -145,6 +147,8 @@ export function logRows(rows){
     const o = { epoch:localEpoch(now), ms:now - f.t0 };
     addPos(o, now);
     o.src = src; o.mac = r.mac; o.rssi = r.rssi;
+    if(r.wsrc && r.ch) o.ch = r.ch;
+    if(LOG_ATYPE && src === "BLE" && (r.atype === 0 || r.atype === 1)) o.atype = r.atype ? "random" : "public";
     if(r.cidHex && !/^0+$/.test(r.cidHex)) o.cid = r.cidHex.toUpperCase();
     const u = r.uuid ? uuidOut(r.uuid) : "";
     if(u) o.uuid = u;

@@ -48,6 +48,19 @@
   (Settings → Device(s)). Bench on SOPAFE: phb 1 -> 2 after ~30 s; then BLE count 19 = the phone's 19 live rows, all
   phone-only (+19/cycle), merges stopped (C5 BLE off); phone scan stopped -> phb 1 after 15 s, own BLE rows back.
   While active the unit's GATT identification reads pause (they need its BLE).
+- **2026-11-29 afternoon (web 20261129e, app):** CYD work PAUSED by the owner (neither CYD fully working; the HOME QR bug
+  waits with it). Done:
+  - **Passive Wi-Fi** (phone-only mode = no scanner connected): `CfloWifiPlugin.java` (`results()` = Android's CACHED
+    `WifiManager.getScanResults()`, never starts a scan; ACCESS_WIFI_STATE + the app's location) polled every 10 s by
+    phonescan.js; results <= 2 min old become `2.4`/`5G` rows (6 GHz skipped), logged with `ch` + SSID as `name`. Android
+    scans on its own schedule: the Phone page says "Android's last Wi-Fi scan N min ago" when the cache is stale (opening
+    Android's Wi-Fi settings makes it scan). Bench: 20 APs, both bands, logged.
+  - **Address type:** `android-app/patches/@capacitor-community+bluetooth-le+8.3.0.patch` (patch-package 8.0.0, `postinstall`)
+    adds `device.addressType` (API 35+, 0 public / 1 random) to scan results; phonescan keeps `atype`, the popup shows it.
+    Bench: 13 public / 6 random of 19, incl. public 7C:/78:/4E: OUIs the top-bits rule would call RPAs. **Logging is behind
+    `LOG_ATYPE = false` in phonelog.js** until scan-analyzer OKs `"atype":"public"|"random"` (bridge 2026-11-29 11:40).
+  - **First real Classic row:** the PC (Windows discoverable while its Bluetooth settings page is open) -> `BTC` row with
+    `cod` 2752772 (Computer) + its lastseen, file `/phone/20261129-122343.jsonl`. Asked scan-analyzer to check its BTC handling.
 - **OWNER 2026-11-29:** ZUDIMU's C5 is OUT OF SERVICE for reflashing (see below; a data-only USB cable with the bridge switch
   on would be the way back). The owner is considering dropping the CYD build altogether (RAM limits + wiring vs the minis).
 - **HARDWARE 2026-11-29:** a spark while wiring ZUDIMU's C5 DevKit; afterwards that C5 gets NO power from its own USB port
