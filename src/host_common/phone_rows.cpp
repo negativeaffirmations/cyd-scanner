@@ -81,13 +81,15 @@ void onWrite(const uint8_t* data, size_t len) {
 
 void ingestFleet(const uint8_t* rows, int cnt) { if (rows && cnt > 0) store(rows, cnt, true); }
 
-int takeFresh(Detection* out, int max, uint32_t sinceMs) {
+int takeFresh(Detection* out, int max, uint32_t sinceMs, uint32_t* upToMs) {
+  *upToMs = millis() - 1;
   if (!g_rows || !phone::authed()) return 0;
   int n = 0;
   portENTER_CRITICAL(&g_mux);
+  *upToMs = millis() - 1;   // window (sinceMs, upToMs]: a row stamped this very ms (stored before or after the lock) goes next call
   for (int i = 0; i < PHONE_ROWS_MAX && n < max; i++) {
     const Row& r = g_rows[i];
-    if (r.used && !r.fleet && (int32_t)(r.lastMs - sinceMs) > 0) out[n++] = r.d;
+    if (r.used && !r.fleet && (int32_t)(r.lastMs - sinceMs) > 0 && (int32_t)(r.lastMs - *upToMs) <= 0) out[n++] = r.d;
   }
   portEXIT_CRITICAL(&g_mux);
   return n;

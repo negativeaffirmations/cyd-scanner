@@ -997,8 +997,9 @@ void forwardCycle() {
   }
   // Phase 4: the rows this unit's phone sent since the last cycle (the phone already sends only new / changed rows plus
   // a 10 s refresh), one frame per cycle; the leader shows them as phone rows. An older leader ignores the message.
-  const int np = phonerows::takeFresh((Detection*)(g_fwdBuf + sizeof(DetBatchHdr)), per, C->phoneFwdMs);
-  C->phoneFwdMs = now;
+  uint32_t upTo = 0;
+  const int np = phonerows::takeFresh((Detection*)(g_fwdBuf + sizeof(DetBatchHdr)), per, C->phoneFwdMs, &upTo);
+  C->phoneFwdMs = upTo;   // exactly-once: the next cycle starts where this look ended
   if (np) {
     DetBatchHdr* h = (DetBatchHdr*)g_fwdBuf;
     h->cycle = C->fwdCycle; h->idx = 0; h->cnt = (uint8_t)np;
