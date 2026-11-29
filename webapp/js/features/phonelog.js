@@ -7,6 +7,7 @@
 //   rows: src "BLE" or "BTC" (Classic; + "cod" = Class of Device), epoch = LOCAL seconds (never 0: the phone's clock is
 //         synced), ms = since this phone scan started, lat/lon/fix_age + pos_src "phone" from the phone's own fix
 //   a device is logged when first heard, then again every 5 min while still heard (the firmware's RELOG_MS)
+//   + one {"evt":"lastseen"} departure line per presence period (60 s unheard, or the scan ends), the firmware shape
 // The file lives in the phone's log cache (data/logcache.js) like the units' live copies; features/loglines.js streams
 // it to the server through state.phoneLogFiles (alone or beside a connected scanner).
 // Bystander data: stays on the phone + the owner's server, like every other log. NEW file (stale-module rule).
@@ -14,7 +15,7 @@ import { state } from '../state.js';
 import { put } from '../data/logcache.js';
 import { DB_GEN, TIER, F, uuidKey } from '../analysis/sigdb.js';
 
-const RELOG_MS = 5 * 60000, FLUSH_MS = 5000, FIX_LIVE_MS = 10000, KEEP_FILES = 8;
+const RELOG_MS = 5 * 60000, DEPART_MS = 60000, FLUSH_MS = 5000, FIX_LIVE_MS = 10000, KEEP_FILES = 8;
 
 function lsGet(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
@@ -42,7 +43,7 @@ function stamp(t){   // YYYYMMDD-HHMMSS local, the units' renamed-file style
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-let cur = null;          // {sid, fid, path, t0, parts:[], pending:[], seen:Map(mac -> {logged, heard}), rows, dirty}
+let cur = null;          // {sid, fid, path, t0, parts:[], pending:[], seen:Map(src|mac -> {logged, heard, first, rmax, present}), rows, dirty}
 const done = [];         // finished files this page session, newest last (still offered to the uploader)
 let fix = null, watch = null, flushTimer = 0;
 
@@ -72,6 +73,7 @@ export async function phoneLogEnd(){
   if(!cur) return;
   const f = cur;
   clearInterval(flushTimer); flushTimer = 0;
+  departures(f, Date.now(), true);   // the scan ends: close every presence period (fix still known)
   stopFix();
   await flush();
   cur = null;
@@ -100,6 +102,29 @@ function flagTokens(bits){
 
 // rows: the Phone page's computed rows (phonescan.js paint): {mac, rssi, name, tier, score, sig, flags, cidHex, uuid,
 // last, classic, cod, sources}. Logs the ones first heard, or heard again >= 5 min after they were last logged.
+function addPos(o, now){
+  if(!fix) return;
+  o.lat = +fix.lat.toFixed(6); o.lon = +fix.lon.toFixed(6);
+  const age = now - fix.t;
+  if(age > FIX_LIVE_MS) o.fix_age = Math.floor(age / 1000);
+  o.pos_src = "phone";
+}
+// Departure lines, the firmware's {"evt":"lastseen"} (host_log.cpp lastSeenLine): one per presence period, written once
+// a device has not been heard for DEPART_MS, and for every present device when the phone scan ends.
+// first_ms / last_ms are on the file's own ms clock (since this phone scan started), like every row's ms.
+function departures(f, now, all){
+  for(const [key, s] of f.seen){
+    if(!s.present || !(all || now - s.heard >= DEPART_MS)) continue;
+    s.present = false;
+    const i = key.indexOf("|");
+    const o = { epoch:localEpoch(now), ms:now - f.t0 };
+    addPos(o, now);
+    o.evt = "lastseen"; o.src = key.slice(0, i); o.mac = key.slice(i + 1);
+    o.first_ms = Math.max(0, s.first - f.t0); o.last_ms = Math.max(0, s.heard - f.t0); o.rssi_max = s.rmax;
+    f.pending.push(JSON.stringify(o) + "\n");
+  }
+}
+
 export function logRows(rows){
   const f = cur; if(!f) return;
   const now = Date.now();
@@ -107,16 +132,18 @@ export function logRows(rows){
     if(!r.last) continue;
     const src = r.classic ? "BTC" : "BLE";
     const key = src + "|" + r.mac;
-    const s = f.seen.get(key);
-    if(s && (r.last <= s.heard || now - s.logged < RELOG_MS)) continue;   // nothing new, or logged recently
-    f.seen.set(key, { logged:now, heard:r.last });
-    const o = { epoch:localEpoch(now), ms:now - f.t0 };
-    if(fix){
-      o.lat = +fix.lat.toFixed(6); o.lon = +fix.lon.toFixed(6);
-      const age = now - fix.t;
-      if(age > FIX_LIVE_MS) o.fix_age = Math.floor(age / 1000);
-      o.pos_src = "phone";
+    let s = f.seen.get(key);
+    if(!s){ s = { logged:0, heard:0, first:r.last, rmax:-127, present:true }; f.seen.set(key, s); }
+    const fresh = r.last > s.heard;
+    if(fresh){
+      if(!s.present){ s.present = true; s.first = r.last; s.rmax = -127; }   // back after a departure: a new presence period
+      s.heard = r.last;
+      if(r.rssi > s.rmax) s.rmax = r.rssi;
     }
+    if(s.logged && (!fresh || now - s.logged < RELOG_MS)) continue;   // nothing new, or logged recently
+    s.logged = now;
+    const o = { epoch:localEpoch(now), ms:now - f.t0 };
+    addPos(o, now);
     o.src = src; o.mac = r.mac; o.rssi = r.rssi;
     if(r.cidHex && !/^0+$/.test(r.cidHex)) o.cid = r.cidHex.toUpperCase();
     const u = r.uuid ? uuidOut(r.uuid) : "";
@@ -130,6 +157,7 @@ export function logRows(rows){
     f.pending.push(JSON.stringify(o) + "\n");
     f.rows++;
   }
+  departures(f, now, false);
 }
 
 // For features/loglines.js: the phone's files to stream, the open one first ({sid, path, fid, label, ok, live, phone}).
