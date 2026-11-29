@@ -12,7 +12,16 @@
   localabstract:webview_devtools_remote_<pid>`): list, Map (19 dets / 2 points), Download (.cflo pulled + verified), recording
   tag (cleared on stop after a fix: the last flush lands before phonelog closes the file, so a 1 s poll re-renders), Delete
   guard, Upload ("Already on the server": loglines had streamed it), Delete (owner-tested).
-- **Next:** items 2-4 of the list below.
+- **Web 20261129b (deployed):** phone log writes `{"evt":"lastseen"}` departure lines (firmware shape; 60 s unheard or scan
+  end; first_ms/last_ms on the file's ms clock), and the Home threat tiles + tile device list count the phone's own threat
+  rows the scanner lacks (`categories.js withPhone`, scanner row wins per MAC; phonescan.js paint re-renders the tiles).
+  Phone-tested (17 rows -> 17 lastseen; injected fake row -> Flock 1).
+- **Item 3 design (architect, 2026-11-29):** new GATT char `9a1e0008` PHDET (write/NR, authed) carrying raw `Detection`
+  rows (3 per 252 B write), host staging `phone_rows.*` merged after `fleet::mergeRemote()` with `VIA_PHONE` = bit 7,
+  `g_detPhoneRssi`, DETS v12; never in the SD log / follow / uniq; TTL 20 s; phase 3 opt-in "phone does BLE" plan.
+  Phase 1 (host receive + merge) IN PROGRESS.
+- **Next:** item 2 (Classic row, needs a pairing-mode device), item 3 phases, address-type key (native plugin work +
+  contract), passive Wi-Fi.
 
 ## 2026-11-28 night: PHONE SCAN (the phone's own radios) - DEPLOYED (web 20261128b, app build 39)
 - **Goal (owner):** a 6th nav item "Phone" (between Map and Data) that scans with the phone's own radios, alone and in a

@@ -35,10 +35,20 @@ const rowTier = r => typeof r.tier === "number" ? r.tier : tierNum(r.tier);
 // category colour at ALL times (so the user associates a hue with each threat before ever seeing
 // one); the fill is grey at 0 and a tint of that colour when the count is > 0.
 const CAT_SHOWN = 12;
+// The phone's OWN scan (features/phonescan.js, state.phoneScan): its rows the scanner's list doesn't have are added, so
+// the tiles and a tile's device list count what the phone hears too (one row per MAC: the scanner's row wins, it knows
+// whitelisting). Only rows heard lately (BLE 60 s, a manual Classic scan 5 min), so a stopped phone scan drops out.
+function withPhone(rows){
+  const ps = state.phoneScan, base = rows||[];
+  if (!ps || !ps.rows) return base;
+  const now = Date.now(), have = new Set(base.map(r=>String(r.mac||"").toUpperCase()));
+  const extra = ps.rows().filter(r=> r.last && now - r.last < (r.classic ? 300000 : 60000) && !have.has(String(r.mac||"").toUpperCase()));
+  return extra.length ? base.concat(extra) : base;
+}
 export function renderCatChips(rows){
   const el = $("catChips"); if (!el) return;
   const cnt = {};
-  (rows||[]).forEach(r=>{
+  withPhone(rows).forEach(r=>{
     const tn = rowTier(r), c = r.cat||0;
     if (r.muted || tn < 1 || !c || c > CAT_SHOWN) return;   // threats only, categorized, not whitelisted
     cnt[c] = (cnt[c]||0) + 1;
@@ -56,7 +66,7 @@ export function renderCatChips(rows){
   el.querySelectorAll(".tcard").forEach(b=>{ b.onclick = ()=> openCatModal(+b.dataset.cat); });
 }
 function catRows(catId){
-  return state.lastDetRows.filter(r=> (r.cat||0)===catId && !r.muted && rowTier(r)>=1)
+  return withPhone(state.lastDetRows).filter(r=> (r.cat||0)===catId && !r.muted && rowTier(r)>=1)
     .sort((a,b)=> (rowTier(b)-rowTier(a)) || (b.rssi-a.rssi));
 }
 export function openCatModal(catId){

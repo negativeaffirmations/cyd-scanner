@@ -7,7 +7,7 @@
 import { $, esc } from '../util/dom.js';
 import { state } from '../state.js';
 import { renderDetList } from './detections.js';
-import { openLiveDetail } from './categories.js';
+import { openLiveDetail, renderCatChips } from './categories.js';
 import { initPhoneMerge } from './phonemerge.js';
 import { logRows, phoneLogStart, phoneLogEnd } from './phonelog.js';
 import { score, category, TIER, bgFilter } from '../analysis/sigdb.js?v=20261128b';   // versioned: bgFilter is a newer export (stale-module rule)
@@ -91,6 +91,7 @@ function paint(){
   }).concat(classic).sort((a, b) => (b.tier - a.tier) || (b.rssi - a.rssi));   // threats first, like the scanner's list
   lastOut = rows;
   logRows(rows);   // the phone's own log (phonelog.js): first sight, then every 5 min while heard
+  renderCatChips(state.lastDetRows || []);   // Home tiles count the phone's threat rows too (categories.js withPhone)
   if(paused && running) return;   // the list stays put; logging above goes on
   const cats = {};
   rows.forEach(r => { if(r.tier >= 1 && r.cat && r.cat < 13) cats[r.cat] = (cats[r.cat] || 0) + 1; });
