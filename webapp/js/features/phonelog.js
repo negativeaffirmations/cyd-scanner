@@ -87,7 +87,10 @@ async function flush(){
   if(!f || !f.pending.length) return;
   if(!f.rows) return;   // a file with only its meta line isn't worth keeping (yet)
   f.parts.push(...f.pending); f.pending = [];
-  await put(f.sid, f.path, new Blob(f.parts, { type:"application/x-ndjson" }));
+  const blob = new Blob(f.parts, { type:"application/x-ndjson" });
+  // After the first save only the new lines are written (logcache chunks); a failed save writes it whole next time.
+  const rec = await put(f.sid, f.path, blob, f.saved ? { base:f.saved } : undefined);
+  f.saved = rec && rec.size === blob.size ? blob.size : 0;
 }
 
 function uuidOut(u){   // the firmware's form: the primary service UUID as 32 uppercase hex

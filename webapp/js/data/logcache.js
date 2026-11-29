@@ -85,23 +85,55 @@ export function totalBytes(){ return metas.reduce((s, m)=>s + m.size, 0); }
 export function entryCount(){ return metas.length; }
 
 // The cached file's bytes (a Blob), or null. Touches the LRU stamp.
+// Appended pieces of a file (put()'s {base} hint) live beside its first Blob as key + "#0001", "#0002", … (zero-padded so
+// the store's key order is the append order); meta.chunks counts them. getBlob joins them back into one Blob. Growing a
+// live copy then writes only the new bytes instead of re-saving the whole file every few seconds.
+const MAX_CHUNKS = 32;   // then the next put writes the whole file again (one compaction, chunks dropped)
+const chunkKey = (key, i)=>key + "#" + String(i).padStart(4, "0");
+const chunkRange = key=>IDBKeyRange.bound(key + "#", key + "#￿");
+const dropKey = (m, d, k)=>{ m.delete(k); d.delete(k); d.delete(chunkRange(k)); };
+
 export async function getBlob(meta){
   if(!usable || !meta) return null;
   try{
-    const b = await tx("readonly", (m, d)=>d.get(meta.key));
+    const parts = await tx("readonly", (m, d)=>{
+      const out = {};
+      const r = d.get(meta.key); r.onsuccess = ()=>{ out.base = r.result; };
+      if(meta.chunks){ const c = d.getAll(chunkRange(meta.key)); c.onsuccess = ()=>{ out.chunks = c.result; }; }
+      return out;
+    });
+    const b = parts.base;
     if(!b) return null;
+    const whole = meta.chunks ? new Blob([b, ...(parts.chunks || [])]) : b;
     meta.lastUsed = Date.now();
     tx("readwrite", m=>{ m.put(meta); }).catch(()=>{});
-    return b;
+    return whole;
   }catch(e){ return null; }
 }
 
+const isQuota = e=>e && (e.name === "QuotaExceededError" || /quota/i.test(e.message || ""));
+
 // Store (or replace) a file. Returns the new meta, or null when it can't be cached (too big, quota, no IndexedDB).
-export async function put(sid, path, blob){
+// opt.base (optional): the caller built `blob` as the saved copy (meta.size === opt.base bytes) + new bytes; then only
+// blob.slice(opt.base) is written, as one more chunk. Falls back to a whole write whenever that doesn't hold.
+export async function put(sid, path, blob, opt){
   if(!usable || !sid || !blob || !blob.size || blob.size > CAP_BYTES) return null;
   const fileId = await fileIdOf(blob);
   const key = sid + "|" + (fileId ? "id:" + fileId : "p:" + path);
   const now = Date.now();
+  const base = opt && opt.base > 0 ? opt.base : 0;
+  const prev = base ? metas.find(m=>m.key===key) : null;
+  if(prev && prev.size === base && blob.size > base && (prev.chunks || 0) < MAX_CHUNKS &&
+     metas.reduce((s, m)=>s + m.size, 0) + (blob.size - base) <= CAP_BYTES){
+    const n = (prev.chunks || 0) + 1;
+    const rec = { ...prev, path, size:blob.size, chunks:n, savedAt:now, lastUsed:now };
+    try{
+      await tx("readwrite", (m, d)=>{ d.put(blob.slice(base), chunkKey(key, n)); m.put(rec); });
+      metas = metas.filter(x=>x.key!==key); metas.push(rec);
+      changed();
+      return rec;
+    }catch(e){ if(!isQuota(e)) return null; }   // quota: the whole write below frees space first
+  }
   const rec = { key, sid, path, fileId, size:blob.size, savedAt:now, lastUsed:now };
   // The same path cached before the file had a known id is superseded by this copy.
   const stale = metas.filter(m=>m.sid===sid && m.key!==key && m.path===path && !m.fileId);
@@ -117,14 +149,15 @@ export async function put(sid, path, blob){
     for(const m of order){ if(total <= budget) break; if(isPhone(m) && !attempt) break; drop.add(m.key); total -= m.size; }
     try{
       await tx("readwrite", (m, d)=>{
-        drop.forEach(k=>{ m.delete(k); d.delete(k); });
+        drop.forEach(k=>dropKey(m, d, k));
+        d.delete(chunkRange(key));   // a whole write replaces any appended pieces
         d.put(blob, key); m.put(rec);
       });
       metas = metas.filter(x=>!drop.has(x.key) && x.key!==key); metas.push(rec);
       changed();
       return rec;
     }catch(e){
-      if(!(e && (e.name === "QuotaExceededError" || /quota/i.test(e.message || "")))) return null;   // any other failure: just don't cache
+      if(!isQuota(e)) return null;   // any other failure: just don't cache
     }
   }
   return null;
@@ -139,7 +172,7 @@ export function listFor(sid){ return metas.filter(m=>m.sid===sid).sort((a, b)=>b
 export async function remove(meta){
   if(!usable || !meta) return false;
   try{
-    await tx("readwrite", (m, d)=>{ m.delete(meta.key); d.delete(meta.key); });
+    await tx("readwrite", (m, d)=>dropKey(m, d, meta.key));
     metas = metas.filter(x=>x.key!==meta.key);
     changed();
     return true;
@@ -150,6 +183,6 @@ export async function remove(meta){
 // originals, not copies (delete those from the Data page's Phone scans list).
 export async function clearAll(){
   const drop = metas.filter(m=>!isPhone(m));
-  try{ await tx("readwrite", (m, d)=>{ drop.forEach(x=>{ m.delete(x.key); d.delete(x.key); }); }); }catch(e){}
+  try{ await tx("readwrite", (m, d)=>{ drop.forEach(x=>dropKey(m, d, x.key)); }); }catch(e){}
   metas = metas.filter(m=>isPhone(m)); changed();
 }

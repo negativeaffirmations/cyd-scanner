@@ -139,8 +139,10 @@ function crc32hex(bytes){
   return ((c ^ 0xFFFFFFFF) >>> 0).toString(16).padStart(8, "0");
 }
 
-async function save(sid, path, blob, fid){
-  const rec = await put(sid, path, blob);
+// base: the saved copy's size when blob = that copy + new bytes (logcache then writes only the new bytes; ignored by an
+// older logcache.js).
+async function save(sid, path, blob, fid, base){
+  const rec = await put(sid, path, blob, base ? { base } : undefined);
   if(!rec || rec.size !== blob.size){
     cur.stop = "the phone couldn't save the copy (storage full?)";
     endPush(); cur.push.subs = {};
@@ -171,7 +173,7 @@ async function syncFile(label, t, gen, sid){
       const merged = new Blob([base, r.blob]);
       if(await fileIdOf(merged) !== t.fid) throw new Error("the copy no longer matches the file");
       gate(gen, sid, true);
-      await save(sid, t.path, merged, t.fid);
+      await save(sid, t.path, merged, t.fid, base.size);
       announce(t.path, t.fid, meta.size, new Uint8Array(await r.blob.arrayBuffer()));
     }
     cur.files[label] = { ...t, size:meta.size + r.n, at:Date.now() };
@@ -282,7 +284,7 @@ async function flush(sid){
     if(skip < nb){
       const merged = new Blob([base, new Blob(pieces).slice(skip)]);
       if(await fileIdOf(merged) !== s.fid){ endPush("the copy no longer matches the file"); drop(); continue; }
-      await save(sid, meta.path, merged, s.fid);
+      await save(sid, meta.path, merged, s.fid, base.size);
     }
     drop();
   }

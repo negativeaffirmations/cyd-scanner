@@ -153,6 +153,46 @@ public class CfloNotifyPlugin extends Plugin {
         }
     }
 
+    /**
+     * Custom notification rules (webapp features/notifyrules.js): each rule's channels are "cflo-r<6 letters>-<hash>".
+     * Deletes every rule channel whose kind is not in {@code keep} (the rules that still exist), so a deleted rule
+     * leaves nothing behind in the phone's notification settings. "cflo-rid-..." (Remote-ID) can't match: a rule kind is
+     * exactly "r" + 6 letters. A channel with a notification still showing is kept until a later call (as pruneOld).
+     */
+    @PluginMethod
+    public void pruneRules(PluginCall call) {
+        Set<String> keep = new HashSet<>();
+        try {
+            JSArray k = call.getArray("keep");
+            if (k != null) for (int i = 0; i < k.length(); i++) keep.add(k.getString(i));
+        } catch (Exception e) {
+            call.reject("bad keep list");
+            return;
+        }
+        int n = 0;
+        try {
+            NotificationManager m = nm();
+            Set<String> showing = new HashSet<>();
+            for (StatusBarNotification sb : m.getActiveNotifications()) {
+                String c = sb.getNotification().getChannelId();
+                if (c != null) showing.add(c);
+            }
+            for (NotificationChannel c : m.getNotificationChannels()) {
+                String cid = c.getId();
+                if (!cid.matches("cflo-r[a-z]{6}-[0-9a-z]{1,16}") || showing.contains(cid)) continue;
+                String kind = cid.substring(5, 12);
+                if (keep.contains(kind)) continue;
+                try { m.deleteNotificationChannel(cid); n++; } catch (Exception ignored) {}
+            }
+        } catch (Exception e) {
+            call.reject("prune: " + e.getMessage());
+            return;
+        }
+        JSObject r = new JSObject();
+        r.put("deleted", n);
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void pickSound(PluginCall call) {
         Intent i = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);

@@ -126,7 +126,7 @@ async function fetchLogInner(path, o){
           const merged = new Blob([base, t.blob]);
           if(await fileIdOf(merged) === meta.fileId){
             log("Fetched only the new "+t.n+" bytes of "+name+" (saved copy was "+base.size+").");
-            await put(sid, path, merged);
+            await put(sid, path, merged, { base:base.size });   // only the new bytes are written (logcache chunks)
             return { text:await merged.text(), blob:merged, how:"tail" };
           }
         }

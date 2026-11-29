@@ -671,7 +671,10 @@ back (5 GHz included). Things that matter, learned the hard way:
       path for Download/Map/Upload/Explore of listed scans and of the current session (`F:/logs/<STATUS sess>.jsonl`
       instead of `L`): a saved copy at least as big as the device's listed size (equal size when no file_id) costs
       no transfer; the whole file always goes to uploads. Session rows show `saved` / `+N KB new` / `partly saved`;
-      Data has "Clear saved logs (size)" (`features/cacheui.js`). Filtered (`T:`) exports are never cached.
+      Data has "Clear saved logs (size)" (`features/cacheui.js`; the phone's own `/phone/` files are kept and evicted last). Filtered (`T:`) exports are never cached.
+      **Chunked growth (web 20261129g):** `put(sid, path, blob, {base})` = blob is the saved copy (base bytes) + new bytes ->
+      only the new bytes are written as `key#0001…` records beside the first Blob (`meta.chunks`), `getBlob` joins them, the
+      33rd append rewrites the whole file; livesync / logfetch tails / phonelog pass the hint (an older logcache ignores it).
       **Live copy (webapp 2026-11-23, `features/livesync.js` + `ble/syncwait.js`; design [docs/phone-analysis.md](docs/phone-analysis.md)
       phase 1, no firmware change):** while connected, the current session file (STATUS `sess`) and a leader's live
       fleet file are kept in that cache by tail requests only (20 s / 1 min / 5 min by size); paths + file_ids come
