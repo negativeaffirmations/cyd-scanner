@@ -58,7 +58,7 @@
   - **Address type:** `android-app/patches/@capacitor-community+bluetooth-le+8.3.0.patch` (patch-package 8.0.0, `postinstall`)
     adds `device.addressType` (API 35+, 0 public / 1 random) to scan results; phonescan keeps `atype`, the popup shows it.
     Bench: 13 public / 6 random of 19, incl. public 7C:/78:/4E: OUIs the top-bits rule would call RPAs. **Logging is behind
-    `LOG_ATYPE = false` in phonelog.js** until scan-analyzer OKs `"atype":"public"|"random"` (bridge 2026-11-29 11:40).
+    `LOG_ATYPE = true`** since scan-analyzer OKed `"atype":"public"|"random"` (bridge 2026-11-29 13:10; BLE rows + lastseen). Wi-Fi rows: only results <= 10 s old, timed by Android's own timestamp (their ask), polled every 3 s (web 20261129f).
   - **First real Classic row:** the PC (Windows discoverable while its Bluetooth settings page is open) -> `BTC` row with
     `cod` 2752772 (Computer) + its lastseen, file `/phone/20261129-122343.jsonl`. Asked scan-analyzer to check its BTC handling.
 - **OWNER 2026-11-29:** ZUDIMU's C5 is OUT OF SERVICE for reflashing (see below; a data-only USB cable with the bridge switch
