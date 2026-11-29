@@ -171,6 +171,9 @@ export function evalRules(rows){
   covered = new Map();
   if(!C || !C.rules.length) return;
   const now = Date.now(), q = H.quietMs();
+  // One alert per device per snapshot (REV-012): when two rules match the same device, the first rule in the list sends
+  // it; the later ones still record the appearance (seen), so they don't fire for it later either.
+  const alertedNow = new Set();
   for(const rule of C.rules){
     if(!rule.on || !rule.trig.some(t => !TRIG_BY[t.t][3])) continue;
     const hits = [];
@@ -184,6 +187,8 @@ export function evalRules(rows){
       const key = rule.id + "|" + mac, last = seen.get(key);
       seen.set(key, now);
       if(last !== undefined && now - last <= q) continue;               // still the same appearance
+      if(alertedNow.has(mac)){ log("Alert (custom " + titleOf(rule) + "): already alerted by an earlier rule: " + devLine(r)); continue; }
+      alertedNow.add(mac);
       hits.push({ r, mt });
     }
     if(!hits.length) continue;
@@ -434,7 +439,7 @@ async function onDlgClick(e){
     if(!(await askConfirm({ title: "Delete " + (draft.name || "this custom notification") + "?",
                             msg: "Its triggers, conditions and alert style are removed. The switches above are not changed.",
                             ok: "Delete", cancel: "Keep", danger: true }))){ renderDlg(); return; }
-    C.rules = C.rules.filter(r => r.id !== draft.id); SAVE(); renderList(); toast("Deleted.");
+    C.rules = C.rules.filter(r => r.id !== draft.id); SAVE(); renderList(); pruneChannels(); toast("Deleted.");
   }
 }
 function onDlgChange(e){
@@ -517,9 +522,17 @@ function wireTiles(){
 }
 
 /** Called once by notify.js initNotify(). hooks: show(title, body, data, tag, style, quiet), quietMs(), ensureOn() -> bool. */
+// App only: remove the Android notification channels of rules that no longer exist (REV-010). At startup too, for rules
+// deleted before this existed. No-op in a browser.
+function pruneChannels(){
+  const ns = window.__cfloApp && window.__cfloApp.notifyStyle;
+  if(ns && ns.pruneRules) ns.pruneRules((C.rules || []).map(r => "r" + r.id));
+}
+
 export function initRules(cfg, save, hooks){
   C = cfg; SAVE = save; H = hooks;
   cleanRules();
+  setTimeout(pruneChannels, 3000);   // after the shims are up
   renderList();
   const box = ensureBox();
   if(box) box.addEventListener("click", e => {

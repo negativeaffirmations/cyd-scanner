@@ -58,7 +58,7 @@
   - **Address type:** `android-app/patches/@capacitor-community+bluetooth-le+8.3.0.patch` (patch-package 8.0.0, `postinstall`)
     adds `device.addressType` (API 35+, 0 public / 1 random) to scan results; phonescan keeps `atype`, the popup shows it.
     Bench: 13 public / 6 random of 19, incl. public 7C:/78:/4E: OUIs the top-bits rule would call RPAs. **Logging is behind
-    `LOG_ATYPE = false` in phonelog.js** until scan-analyzer OKs `"atype":"public"|"random"` (bridge 2026-11-29 11:40).
+    `LOG_ATYPE = true`** since scan-analyzer OKed `"atype":"public"|"random"` (bridge 2026-11-29 13:10; BLE rows + lastseen). Wi-Fi rows: only results <= 10 s old, timed by Android's own timestamp (their ask), polled every 3 s (web 20261129f).
   - **First real Classic row:** the PC (Windows discoverable while its Bluetooth settings page is open) -> `BTC` row with
     `cod` 2752772 (Computer) + its lastseen, file `/phone/20261129-122343.jsonl`. Asked scan-analyzer to check its BTC handling.
 - **OWNER 2026-11-29:** ZUDIMU's C5 is OUT OF SERVICE for reflashing (see below; a data-only USB cable with the bridge switch
@@ -154,7 +154,10 @@
 - **State:** main `275c186` (hardening = main), Pages shows ui `2026-11-27g`, Android app build succeeded (owner updates via
   Obtainium). Hosts still fw 0.48.0 (nothing firmware-side since). The `.dev` app on the owner phone runs the same web code;
   the owner's Notifications settings are as before (test rule deleted, Cam tile off).
-- **TODO (owner asked, later): clean up a deleted custom rule's Android notification channel.** Deleting a rule leaves
+- **DONE 2026-11-29 (web 20261129g):** rule channel cleanup = `CfloNotifyPlugin.pruneRules({keep})` (deletes `cflo-r<6 letters>-*`
+  channels whose kind isn't a live rule, skipping ones still showing) via `notifyStyle.pruneRules`, called on rule delete and
+  3 s after start; verified: the dev app's leftover `cflo-rjaymbt-…` from 11-27 is now deleted. Original note:
+- **(was TODO) clean up a deleted custom rule's Android notification channel.** Deleting a rule leaves
   `cflo-r<id>-<hash>` in the phone's app notification settings (review REV-010). Idea: on delete (and on startup for ids no
   longer in `cfg.rules`), ask the app to remove every channel with prefix `cflo-r<id>-`: add a `deleteKind(kind)` to
   `CfloNotifyPlugin.java` (it already deletes a kind's OLD channels when a style changes, `pruneOld`) + a stand-in on
@@ -163,7 +166,9 @@
 - **Next drive checks (new):** custom-rule "while moving", "once per drive", deauth / evil-twin triggers live; a rule's sound
   picker in the app; the "probably false" mark on a row. Plus the older ones below (member lag, deauth filter, catch-up,
   export picking speed from the phone).
-- **Idea from the review, not done:** two rules matching one device each send their own alert (REV-012; probably fine).
+- **DONE 2026-11-29 (REV-012):** a device two rules match in one snapshot gets ONE alert (the first rule in the list; the
+  others still record the appearance and log "already alerted by an earlier rule"). Also done: chunked log-cache growth
+  (see CLAUDE.md "Chunked growth"; in-page test 8/8 on the phone, a phone scan file grew in 2 chunks, 57 valid lines).
 
 ## RESUME HERE - 2026-11-27 night: fw 0.48.0 faster export picking + open items (flashed on all 3 hosts; web 20261127c NOT deployed)
 - **State:** SOPAFE (COM15), BEMOPU (COM10), ZUDIMU (COM17) on fw 0.48.0; C5s unchanged; no link / fleet protocol change.

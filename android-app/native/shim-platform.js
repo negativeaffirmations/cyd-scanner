@@ -212,6 +212,8 @@
         soundTitle: uri => NP.soundTitle({ uri: uri == null ? "default" : String(uri) }).then(r => r.title),
         vibrate: pattern => NP.vibrate({ pattern: Array.isArray(pattern) ? pattern : [] }).catch(() => {}),
         stopVibrate: () => NP.stopVibrate().catch(() => {}),
+        // Drop the Android channels of custom rules that no longer exist (keep = the live rules' kinds, "r<id>").
+        pruneRules: keep => NP.pruneRules ? NP.pruneRules({ keep: Array.isArray(keep) ? keep.map(String) : [] }).catch(() => {}) : Promise.resolve(),
         lockscreen: true,
       } });
     }
