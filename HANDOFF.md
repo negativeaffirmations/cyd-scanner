@@ -70,6 +70,9 @@
   missing. **fw 0.50.1** `{"evt":"phoneble","on":1|0[,"why":"screen|silent|phone|setting"]}` at each handover (scan-analyzer's
   ask; no contract change; their ingest change waits for the owner there). Flashed SOPAFE only; **BEMOPU still 0.50.0** (its S3
   wasn't on USB). Bench: on:1 14:20:17, on:0 screen 14:20:23 (owner locked right after), on:1 14:21:32 (= 30 s lock + 30 s hold).
+- **Web 20261129h:** every list row (live, phone, Explore) has a vendor line under the MAC line (`detections.js vendorOf`: BLE company,
+  else IEEE maker of a non-random MAC, else "Unknown vendor" dimmed; random = phone atype 1, or BLE top bits 01 without a type);
+  the maker lists now load with the first rendered list. BEMOPU flashed 0.50.1 (both minis now 0.50.1).
 - **OWNER 2026-11-29:** ZUDIMU's C5 is OUT OF SERVICE for reflashing (see below; a data-only USB cable with the bridge switch
   on would be the way back). The owner is considering dropping the CYD build altogether (RAM limits + wiring vs the minis).
 - **HARDWARE 2026-11-29:** a spark while wiring ZUDIMU's C5 DevKit; afterwards that C5 gets NO power from its own USB port
