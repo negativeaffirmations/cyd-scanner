@@ -27,7 +27,7 @@ import { initUnitColors } from './features/unitcolors.js';   // per-scanner colo
 import { enc } from './config.js';
 import { initCacheUI } from './features/cacheui.js?v=20261129a';
 import { initPhoneFiles } from './features/phonefiles.js?v=20261129a';
-import { initPhoneFeed } from './features/phonefeed.js?v=20261129c';
+import { initPhoneFeed } from './features/phonefeed.js?v=20261129j';
 import { initPhoneBle } from './features/phoneble.js?v=20261129d';   // Settings: the phone scans BLE for the scanner (fw 0.50.0)   // phone rows to the connected scanner (phone fleet member)   // Data page: the phone's own scan files
 import { initLiveSync } from './features/livesync.js?v=20261126c';   // live copy of the current scan (docs/phone-analysis.md)
 import { initSwitcher } from './features/switcher.js';

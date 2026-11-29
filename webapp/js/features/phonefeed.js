@@ -5,7 +5,8 @@
 // display only: never in the scanner's SD log (the phone logs its own file, features/phonelog.js), and live-POST already
 // skips phone-only rows (remote.js unitsOf: no fleet member at bit 7).
 // Rate: every 2 s, only rows that are new / moved >= 6 dB / changed flags or name, plus a 10 s refresh (the scanner drops
-// a row 20 s after its last send); <= 24 rows per pass, 3 per write; nothing while a log transfer runs (they go first).
+// a row 20 s after its last send); <= 24 rows per pass, 3 per write; while a log transfer runs only BUSY_ROWS per pass (the writes need no reply, so they don't disturb it,
+// and a unit would drop a row it hears nothing about for 20 s: 2026-11-29 a client's catch-up paused the feed ~30 s at a time).
 // Older firmware has no PHDET: the lookup fails once per connection and the feed stays off (phonemerge.js then keeps
 // showing "Heard only by this phone"). NEW file (stale-module rule).
 import { state } from '../state.js';
@@ -13,7 +14,7 @@ import { connGen, anyBusy } from '../ble/xfer.js';
 
 const SVC = "9a1e0000-2b7e-4c1a-9b00-1a2b3c4d5e6f";
 const PHDET = "9a1e0008-2b7e-4c1a-9b00-1a2b3c4d5e6f";
-const TICK_MS = 2000, REFRESH_MS = 10000, HEARD_MS = 15000, RSSI_STEP = 6, MAX_ROWS = 24, PER_WRITE = 3;
+const TICK_MS = 2000, REFRESH_MS = 10000, HEARD_MS = 15000, RSSI_STEP = 6, MAX_ROWS = 24, PER_WRITE = 3, BUSY_ROWS = 6;
 const DET = 81;                                   // sizeof(link_protocol::Detection), static_assert'ed in the firmware
 const SRC_BLE = 1;
 const FLAG_MASK = 8 | 16 | 128;                   // iBeacon / Find My / ODID: what phonescan.js decodes (DetFlags bits)
@@ -66,7 +67,6 @@ async function tick(){
   if(busy) return;
   const ps = state.phoneScan;
   if(!state.connected || !state.device || !ps || !ps.running || !ps.running()){ state.phoneFeedOn = false; return; }
-  if(anyBusy()) return;   // a log transfer / session list: the link is theirs
   busy = true;
   try{
     const g = connGen();
@@ -83,10 +83,10 @@ async function tick(){
     }
     if(!due.length) return;
     due.sort((a, b) => (b.isNew - a.isNew) || (b.tier - a.tier) || (b.d.rssi - a.d.rssi));
-    const pick = due.slice(0, MAX_ROWS);
+    const pick = due.slice(0, anyBusy() ? BUSY_ROWS : MAX_ROWS);   // a log transfer runs: a trickle that keeps rows alive
     const hfl = fg ? 3 : 0;   // bit0 unfiltered scan, bit1 screen on (the app in the foreground)
     for(let i = 0; i < pick.length; i += PER_WRITE){
-      if(g !== connGen() || anyBusy()) break;
+      if(g !== connGen()) break;
       const part = pick.slice(i, i + PER_WRITE);
       const f = new Uint8Array(4 + part.length * DET);
       f[0] = 1; f[1] = (seq = (seq + 1) & 0xFF); f[2] = hfl; f[3] = part.length;
