@@ -806,6 +806,29 @@ void logPhoneCfg(const char* op, const char* path, const char* to) {
   f.close();
 }
 
+// {"epoch":..,"ms":..,["lat":..,"lon":..,]"evt":"phoneble","on":1|0[,"why":".."]} -- the connected phone took over this
+// unit's BLE scan (on:1) or gave it back (on:0; why = screen (the phone went to the background / screen off), silent (no
+// frame for 15 s), phone (disconnected), setting (turned off)). Written when the plan sent to the C5 changes
+// (phone_rows.cpp adjustPlan), so a reader knows when this unit's own BLE rows stop / restart (scan-analyzer 2026-11-29).
+void logPhoneBle(bool on, const char* why) {
+  LogStream& st = activeStream();
+  if (bgCtx() && !st.path[0]) openBgSession();
+  if (!g_sdOk || !ensureLogFile(st)) return;
+  File f = openAppend(st.path);
+  if (!f) return;
+  char ln[LOG_LINE];
+  int n = 0;
+  lnAppend(ln, n, "{\"epoch\":%lu,\"ms\":%lu", (unsigned long)epochLocal(), (unsigned long)millis());
+  appendPos(ln, n);
+  lnAppend(ln, n, ",\"evt\":\"phoneble\",\"on\":%d", on ? 1 : 0);
+  if (why && why[0]) lnAppend(ln, n, ",\"why\":\"%s\"", why);   // fixed ASCII words, no escaping needed
+  if (n <= (int)LOG_LINE - 2) {
+    lnAppend(ln, n, "}\n");
+    if (n <= (int)LOG_LINE) f.write((const uint8_t*)ln, n);
+  }
+  f.close();
+}
+
 // {"epoch":..,"ms":..,["lat":..,"lon":..,]"evt":"fleet","op":"..","role":"client|leader"} -- fleet mode transitions
 // (docs/fleet-mode.md §9.5). scan-analyzer needs it to explain a role-limited client file.
 static void appendActiveLine(const char* ln, int n) {
