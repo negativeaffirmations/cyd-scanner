@@ -111,7 +111,10 @@ export async function put(sid, path, blob){
     let total = others.reduce((s, m)=>s + m.size, 0);
     // First try: just stay under the cap. Retry after a quota error: free about half of what we hold.
     const budget = attempt ? Math.floor(total / 2) : CAP_BYTES - blob.size;
-    for(const m of others.sort((a, b)=>a.lastUsed - b.lastUsed)){ if(total <= budget) break; drop.add(m.key); total -= m.size; }
+    // The phone's OWN scan files (/phone/…, features/phonelog.js) have no other copy on the phone: they go last
+    // (a scanner's file can be fetched again), and only when a quota error forces it.
+    const order = others.sort((a, b)=>(isPhone(a) - isPhone(b)) || (a.lastUsed - b.lastUsed));
+    for(const m of order){ if(total <= budget) break; if(isPhone(m) && !attempt) break; drop.add(m.key); total -= m.size; }
     try{
       await tx("readwrite", (m, d)=>{
         drop.forEach(k=>{ m.delete(k); d.delete(k); });
@@ -127,7 +130,26 @@ export async function put(sid, path, blob){
   return null;
 }
 
+const isPhone = m=>m && typeof m.path==="string" && m.path.startsWith("/phone/") ? 1 : 0;
+
+// The index entries of one sid (newest saved first), e.g. the phone's own scan files (features/phonefiles.js).
+export function listFor(sid){ return metas.filter(m=>m.sid===sid).sort((a, b)=>b.savedAt - a.savedAt); }
+
+// Drop one entry (meta + bytes). Returns true when it is gone.
+export async function remove(meta){
+  if(!usable || !meta) return false;
+  try{
+    await tx("readwrite", (m, d)=>{ m.delete(meta.key); d.delete(meta.key); });
+    metas = metas.filter(x=>x.key!==meta.key);
+    changed();
+    return true;
+  }catch(e){ return false; }
+}
+
+// "Clear saved logs" drops the copies of the scanners' files. The phone's own scan files are kept: they are the
+// originals, not copies (delete those from the Data page's Phone scans list).
 export async function clearAll(){
-  try{ await tx("readwrite", (m, d)=>{ m.clear(); d.clear(); }); }catch(e){}
-  metas = []; changed();
+  const drop = metas.filter(m=>!isPhone(m));
+  try{ await tx("readwrite", (m, d)=>{ drop.forEach(x=>{ m.delete(x.key); d.delete(x.key); }); }); }catch(e){}
+  metas = metas.filter(m=>isPhone(m)); changed();
 }

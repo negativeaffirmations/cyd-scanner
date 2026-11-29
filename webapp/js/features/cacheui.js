@@ -1,7 +1,13 @@
 // Data page: the saved-log cache readout + "Clear saved logs" button (data/logcache.js).
 // NEW file, wired from main.js, so it is live the moment the page updates.
 import { $, toast } from '../util/dom.js';
-import { onCacheChange, totalBytes, entryCount, clearAll, cacheUsable, CAP_BYTES } from '../data/logcache.js';
+import * as lc from '../data/logcache.js';   // namespace: listFor is newer (stale-module rule)
+import { phoneScannerId } from './phonelog.js';
+const { onCacheChange, clearAll, cacheUsable, CAP_BYTES } = lc;
+// Only the scanners' saved copies: the phone's own scan files (Phone scans list) are not "saved copies" and survive Clear.
+const phoneFiles = ()=>typeof lc.listFor==="function" ? lc.listFor(phoneScannerId()).filter(m=>m.path && m.path.startsWith("/phone/")) : [];
+const entryCount = ()=>lc.entryCount() - phoneFiles().length;
+const totalBytes = ()=>lc.totalBytes() - phoneFiles().reduce((s, m)=>s+m.size, 0);
 
 const fmt = b=>b>=1048576 ? (b/1048576).toFixed(1)+" MB" : Math.max(b ? 1 : 0, Math.round(b/1024))+" KB";
 

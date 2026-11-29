@@ -1,6 +1,20 @@
-# Handoff — 2026-11-28 (working branch: `hardening`; trunk `main`)
+# Handoff — 2026-11-29 (working branch: `hardening`; trunk `main`)
 
-## RESUME HERE - 2026-11-28 night: PHONE SCAN (the phone's own BLE radio), increments 1-2 built, NOT committed / deployed
+## RESUME HERE - 2026-11-29: PHONE SCANS ON THE DATA PAGE - DEPLOYED (web 20261129a)
+- Next-list item 1 below is DONE. Data page → **Phone scans** (`features/phonefiles.js`, NEW file): lists the phone's own
+  files (log cache entries of `phoneScannerId()` under `/phone/`, newest first, "recording" tag on the open one), multi-
+  select Download (.cflo per scan, else .jsonl) / Map (joined, `plotCsvText(…, true)`) / Upload (.cflo, falls back to the
+  NDJSON body) / Delete (confirm; never the open file). No scanner needed.
+- `data/logcache.js` gained `listFor(sid)` + `remove(meta)` (read through a NAMESPACE import in phonefiles.js / cacheui.js so a
+  stale cached logcache.js can't break page load); `/phone/` entries are evicted last (only on a quota error) and survive
+  "Clear saved logs" (they are the originals); cacheui counts scanner copies only. map.js shows `BTC` rows under the BLE filter.
+- Phone-tested on the owner's phone (debug build, driven over WebView CDP: `adb forward tcp:9229
+  localabstract:webview_devtools_remote_<pid>`): list, Map (19 dets / 2 points), Download (.cflo pulled + verified), recording
+  tag (cleared on stop after a fix: the last flush lands before phonelog closes the file, so a 1 s poll re-renders), Delete
+  guard, Upload ("Already on the server": loglines had streamed it), Delete (owner-tested).
+- **Next:** items 2-4 of the list below.
+
+## 2026-11-28 night: PHONE SCAN (the phone's own radios) - DEPLOYED (web 20261128b, app build 39)
 - **Goal (owner):** a 6th nav item "Phone" (between Map and Data) that scans with the phone's own radios, alone and in a
   fleet. Decided: **BLE is the core**; Classic BT later as a **manual** button (startDiscovery, ~12 s, owner wants it
   user-triggered only); Wi-Fi only as a passive read of Android's cached scan results, phone-only mode (active Wi-Fi
@@ -47,10 +61,14 @@
   (`phoneScan.events` "phonescan"; notification "Phone scan running"). Bench (screen off 90 s, unlocked phone first):
   715 results, all Apple after the switch, page ticks answered every second. Name / OUI rules can't be filtered.
   adb tests: the owner's phone has a SECURE lock - wake (224) leaves it locked; ask the owner to unlock.
-- **Next:** (NDJSON, own meta / scanner_id - needs a
-  scan-analyzer contract addition via REMOTE.md), background (screen-off needs filtered scans), fleet merge (phone-side
-  first; firmware "virtual member" later), manual Classic BT button, passive Wi-Fi. Then commit + deploy (push to main
-  also builds an app release).
+- **Next (owner stopped here 2026-11-28 night, everything deployed):**
+  1. Phone log files on the Data page (list / download / .cflo / Map); today they only reach the server via loglines.
+  2. A real Classic Bluetooth row (needs a device in pairing mode; then ask scan-analyzer to check the BTC handling).
+  3. Phone as a real fleet member (firmware "virtual member": phone rows to the connected unit, via bit, the leader's
+     plan hands BLE to the phone). Design first (architect).
+  4. Smaller: `lastseen` lines in the phone log; address-type key (Android 14 getAddressType(), scan-analyzer
+     nice-to-have); passive Wi-Fi (Android's cached scan results, phone-only mode); the Home threat tiles ignore
+     phone rows.
 - **Local build notes:** set `ANDROID_HOME=C:/Users/nettl/AppData/Local/Android/Sdk` (no local.properties) + Java 21;
   adb is `$ANDROID_HOME/platform-tools/adb.exe` (not on PATH), port 15037.
 

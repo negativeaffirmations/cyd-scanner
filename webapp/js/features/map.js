@@ -94,7 +94,7 @@ export function renderMap(){
   const threatsOnly=$("fThreats").checked;
   const groups=new Map();
   for(const d of mapDets){
-    if(!on[d.source]) continue;
+    if(!(d.source==="BTC" ? on.BLE : on[d.source])) continue;   // BTC = a phone's Classic Bluetooth row (phonelog.js)
     if(threatsOnly && tierNum(d.tier)===0) continue;
     const k=d.lat.toFixed(5)+","+d.lon.toFixed(5);
     let g=groups.get(k); if(!g){ g={lat:d.lat,lon:d.lon,items:[]}; groups.set(k,g); }
