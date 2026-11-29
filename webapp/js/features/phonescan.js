@@ -8,6 +8,7 @@ import { $, esc } from '../util/dom.js';
 import { state } from '../state.js';
 import { renderDetList } from './detections.js';
 import { openLiveDetail } from './categories.js';
+import { initPhoneMerge } from './phonemerge.js';
 import { score, category, TIER } from '../analysis/sigdb.js';
 
 const CAT_NAMES = ["","Flock","Axon","ALPR","Cam","Ring","Raven","Glass","Tracker","Drone","Deauth","Flipper","Skim","Other"];   // categories.js
@@ -30,6 +31,7 @@ const MINOR = { 0x404:"Headset", 0x408:"Hands-free", 0x414:"Speaker", 0x418:"Hea
                 0x428:"Hi-fi audio", 0x43c:"Video display", 0x204:"Cell phone", 0x20c:"Smartphone" };
 const classOf = (cls, major) => MINOR[cls] || MAJOR[major] || "";
 const devs = new Map();        // mac -> {mac, name, rssi, max, first, last, cidHex, flags, uuids}
+let lastOut = [];   // the last painted rows (state.phoneScan.rows(), for phonemerge.js)
 let running = false, paused = false, paintTimer = 0;   // paused: the list stays put (devices still collected)
 const api = () => window.__cfloApp && window.__cfloApp.phoneScan;
 
@@ -85,6 +87,7 @@ function paint(){
     return { tier:s.tier, cat:d.cat, sig:s.flagLabel || s.label, score:s.score, name:d.name || "", mac:d.mac, rssi:d.rssi,
              flags:d.flags || 0, cidHex:d.cidHex || "", via:0, sources:[{ tag:"BLE", rssi:d.rssi }] };
   }).concat(classic).sort((a, b) => (b.tier - a.tier) || (b.rssi - a.rssi));   // threats first, like the scanner's list
+  lastOut = rows;
   const cats = {};
   rows.forEach(r => { if(r.tier >= 1 && r.cat && r.cat < 13) cats[r.cat] = (cats[r.cat] || 0) + 1; });
   const ct = Object.keys(cats).map(c => `${CAT_NAMES[c]} ${cats[c]}`).join(" · ");
@@ -204,5 +207,6 @@ export function initPhoneScan(){
   $("phClassic").onclick = classicScan;
   classicUi();
   ui();
-  state.phoneScan = { running:() => running, devices:() => [...devs.values()] };   // for later increments (log, fleet)
+  state.phoneScan = { running:() => running, devices:() => [...devs.values()], rows:() => lastOut };
+  setTimeout(() => initPhoneMerge(openRow), 0);   // after main.js's other inits, so 'Also in range' exists to sit under   // for later increments (log, fleet)
 }

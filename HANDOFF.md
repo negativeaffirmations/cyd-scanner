@@ -26,6 +26,12 @@
   devices (type 2) - the page drops them; Classic rows (tag `BT`, class words in the maker slot, kept 5 min) are scored
   as BLE (name / OUI rules). Bench: 0 Classic + 14 LE-only. Not yet seen: a real Classic row (needs a device in
   pairing mode). Debug builds log every plugin event to logcat (Capacitor debug logging, not ours).
+- **Phone-side fleet merge, step 1 (phone-tested):** `features/phonemerge.js` adds "Heard only by this phone" under
+  "Also in range" on the Scanner page: phone rows (`state.phoneScan.rows()`) whose MAC is neither in DETS nor in
+  `engine.presentDevices(7 min)`. Display only. Bench: 2 of 21 (weak random addresses). Committed on branch `phone-scan`.
+- **Logging contract:** proposal posted on the bridge 2026-11-28 21:40 (phone = own scanner_id with the
+  locally-administered bit, `scanner_kind:"phone"`, `src:"BT"` + `cod` for Classic, `ms` since scan start, own file
+  per phone scan, kept separate from fleet files). WAIT for scan-analyzer's reply before building the logger.
 - **Next:** log the phone's rows (NDJSON, own meta / scanner_id - needs a
   scan-analyzer contract addition via REMOTE.md), background (screen-off needs filtered scans), fleet merge (phone-side
   first; firmware "virtual member" later), manual Classic BT button, passive Wi-Fi. Then commit + deploy (push to main
