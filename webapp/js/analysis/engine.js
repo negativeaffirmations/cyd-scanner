@@ -36,6 +36,10 @@ let files = new Map();           // fid -> { path, parsed, dec, anchor:{epoch,ms
 let trackVer = 0, cpCache = null;  // checkpoints() cache, rebuilt when the track changed
 let track = [];                  // [{t, lat, lon}] the scanner's own position over time (sorted by t)
 let events = [];                 // {t, evt, ...} deauth / eviltwin / rid / follow lines
+// Fleet correlation (analysis/fleetcorr.js, docs: architect plan 2026-11-29): per scanner unit (sid) its rows over time,
+// its scan plan changes and its own GPS fixes. Per device, d.per = Map(sid -> that unit's view of the device).
+let units = new Map();           // sid -> { rows, first, last, plan:[[t, plan]], buckets:Map(5-min slot -> {src: rows}), fixes:[{t,lat,lon}] }
+const BUCKET_S = 300, MAX_BUCKETS = 288, MAX_FIXES = 2000, MAX_RS = 48, MAX_PERIODS = 12;
 let lines = 0;
 const listeners = new Set();
 let changeTimer = null;
@@ -47,7 +51,7 @@ function changed(){
 }
 
 function reset(){
-  devices = new Map(); files = new Map(); track = []; events = []; lines = 0;
+  devices = new Map(); files = new Map(); track = []; events = []; lines = 0; units = new Map();
   trackVer++;
   gen = connGen(); sid = state.scannerId || "";
   changed();
@@ -76,6 +80,26 @@ function addTrack(t, lat, lon){
   if(track.length > MAX_TRACK) track = track.filter((_, i)=>i % 2 === 0);
 }
 
+function unitRec(u){
+  let r = units.get(u);
+  if(!r){ r = { rows:0, first:0, last:0, plan:[], buckets:new Map(), fixes:[] }; units.set(u, r); }
+  return r;
+}
+function unitFix(r, t, lat, lon){
+  if(!t || !okLL(lat, lon)) return;
+  const last = r.fixes[r.fixes.length - 1];
+  if(last && Math.abs(t - last.t) < 10) return;   // one per 10 s is plenty
+  r.fixes.push({ t, lat, lon });
+  if(r.fixes.length > MAX_FIXES) r.fixes = r.fixes.filter((_, i)=>i % 2 === 0);
+}
+// One unit's view of one device (fleetcorr.js unitsFor): first / last heard, rows, strongest / latest RSSI, sources,
+// presence periods (from its lastseen lines) and a thinned RSSI series.
+function perRec(d, u){
+  let p = d.per.get(u);
+  if(!p){ p = { first:0, last:0, n:0, rmax:-999, rLast:-999, src:new Set(), periods:[], rs:[] }; d.per.set(u, p); }
+  return p;
+}
+
 function line(text, f){
   if(!text || text.charCodeAt(0) !== 123) return;   // '{'
   let o;
@@ -87,6 +111,9 @@ function line(text, f){
   if(typeof o.fix_age !== "number") addTrack(t, o.lat, o.lon);   // a held fix isn't where you are
   if(o.evt){
     if(o.evt === "devinfo"){ noteDevinfo(o, t); return; }   // GATT identification (data/devinfo.js)
+    if(o.evt === "devpos"){ unitFix(unitRec(o.scanner || sid), t, o.dlat, o.dlon); return; }   // a unit's own GPS (fleet P6)
+    // A fleet line's plan is the WRITER's own plan (on a client's line, "peer" names its leader): the unit that wrote it.
+    if(o.evt === "fleet" && o.plan && t) unitRec(o.scanner || sid).plan.push([t, String(o.plan)]);
     if(o.evt === "lastseen" && o.mac){
       const d = devices.get(String(o.mac).toUpperCase());
       if(d && typeof o.last_ms === "number" && typeof o.ms === "number" && t){
@@ -94,6 +121,11 @@ function line(text, f){
         if(last > d.last) d.last = last;
       }
       if(d) d.here.delete(o.scanner || sid);   // that unit's presence period ended (lines are in each unit's own order)
+      if(d && t && typeof o.ms === "number" && typeof o.first_ms === "number" && typeof o.last_ms === "number"){
+        const p = perRec(d, o.scanner || sid);
+        p.periods.push([t - (o.ms - o.first_ms) / 1000, t - (o.ms - o.last_ms) / 1000, typeof o.rssi_max === "number" ? o.rssi_max : null]);
+        if(p.periods.length > MAX_PERIODS) p.periods.shift();
+      }
     } else if(o.evt !== "fleet" && o.evt !== "phonecfg" && o.evt !== "devpos") events.push({ t, ...o });
     return;
   }
@@ -103,11 +135,32 @@ function line(text, f){
   if(!d){
     d = { mac, first:t || 0, last:t || 0, n:0, src:new Set(), names:new Set(), scanners:new Set(), sight:[],
           tier:"", score:0, sig:"", flags:new Set(), rssiMax:-999, wl:false, cid:"", bssid:"",
-          here:new Set(), rowT:0, rssi:-999, lastSrc:"", lastName:"" };
+          here:new Set(), rowT:0, rssi:-999, lastSrc:"", lastName:"", per:new Map() };
     devices.set(mac, d);
   }
   d.n++;
   d.here.add(o.scanner || sid);   // in range for that unit until its lastseen line
+  {
+    const u = o.scanner || sid, ur = unitRec(u), p = perRec(d, u);
+    ur.rows++;
+    if(t){
+      if(!ur.first || t < ur.first) ur.first = t;
+      if(t > ur.last) ur.last = t;
+      const slot = Math.floor(t / BUCKET_S);
+      let b = ur.buckets.get(slot);
+      if(!b){ b = {}; ur.buckets.set(slot, b); if(ur.buckets.size > MAX_BUCKETS) ur.buckets.delete(ur.buckets.keys().next().value); }
+      const tag = o.src || "?"; b[tag] = (b[tag] || 0) + 1;
+      if((o.pos_src === "gps" || o.pos_src === "phone") && typeof o.fix_age !== "number") unitFix(ur, t, o.lat, o.lon);   // the unit's OWN fix
+      if(!p.first || t < p.first) p.first = t;
+      if(t >= p.last){ p.last = t; if(typeof o.rssi === "number") p.rLast = o.rssi; }
+    }
+    p.n++;
+    if(o.src) p.src.add(o.src);
+    if(typeof o.rssi === "number"){
+      if(o.rssi > p.rmax) p.rmax = o.rssi;
+      if(t){ p.rs.push([t, o.rssi]); if(p.rs.length > MAX_RS) p.rs = p.rs.filter((_, i)=>i % 2 === 0 || i === p.rs.length - 1); }
+    }
+  }
   if(t >= d.rowT){ d.rowT = t; if(typeof o.rssi === "number") d.rssi = o.rssi; if(o.src) d.lastSrc = o.src; }
   if(o.name) d.lastName = o.name;
   if(t){ if(!d.first || t < d.first) d.first = t; if(t > d.last) d.last = t; }
@@ -122,7 +175,7 @@ function line(text, f){
   if(o.cid) d.cid = String(o.cid);   // the scanner's whitelist verdict on its latest row
   if(typeof o.rssi === "number" && o.rssi > d.rssiMax) d.rssiMax = o.rssi;
   if(t && okLL(o.lat, o.lon)){
-    d.sight.push({ t, lat:o.lat, lon:o.lon, rssi:o.rssi, sc:o.scanner || sid, aged:typeof o.fix_age === "number" });
+    d.sight.push({ t, lat:o.lat, lon:o.lon, rssi:o.rssi, sc:o.scanner || sid, aged:typeof o.fix_age === "number", ps:o.pos_src || "" });
     if(d.sight.length > MAX_SIGHT){ const keep = d.sight.slice(MAX_SIGHT / 2); d.sight = d.sight.slice(0, MAX_SIGHT / 2).filter((_, i)=>i % 2 === 0).concat(keep); }
   }
 }
@@ -325,6 +378,16 @@ export function recentEvents(evt, sec){
   return events.filter(e=>e.evt === evt && e.t && Math.abs(now - e.t) <= sec);
 }
 export const engineGen = ()=>gen;
+// Read-only view for fleet correlation (analysis/fleetcorr.js): this connection's scanner id, the device records, the
+// per-unit records and the own track. Consumers must not modify it.
+export function fleetRaw(){ return { sid, devices, units, track, events }; }
+// Test hook (tools/test-fleetcorr.mjs): feed whole lines of one file without the live copy / cache.
+export function feedLinesForTest(fid, text, scannerId){
+  if(scannerId !== undefined){ sid = scannerId; }
+  let f = files.get(fid);
+  if(!f){ f = { path:"test", parsed:0, dec:new TextDecoder(), rem:"", anchor:null }; files.set(fid, f); }
+  for(const ln of String(text).split("\n")) line(ln, f);
+}
 
 export function engineStats(){
   let following = 0;
@@ -337,5 +400,5 @@ export function initEngine(){
   onUnitReset(reset);
   // The one way other modules reach the engine (features/phoneview.js): importing engine.js under a different URL
   // than main.js's ?v= one would load a second, empty instance. Also handy over DevTools.
-  state.engine = { analysisFor, engineStats, onEngineChange, followers, eventsFrom, recentEvents, engineGen, presentDevices };
+  state.engine = { analysisFor, engineStats, onEngineChange, followers, eventsFrom, recentEvents, engineGen, presentDevices, fleetRaw };
 }

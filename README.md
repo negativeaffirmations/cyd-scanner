@@ -51,8 +51,15 @@ follower view, raise phone notifications, reload the signature DB, browse the SD
 time-filter / **map** logs (Leaflet/OSM). It runs as a web app (Web Bluetooth, Chrome on Android) or as
 the Android app below. An optional Wi-Fi SoftAP handles bulk download.
 
+The Android app can also **scan with the phone's own radios** (Phone page): an active Bluetooth LE scan
+(scored against the same signatures, and kept up for known threats with the screen off), a user-started
+Classic Bluetooth scan, and, with no scanner connected, Android's own cached Wi-Fi results (the app never
+scans Wi-Fi itself). The phone logs its own file like a scanner. Connected to a scanner, it sends what it
+hears there, so the live list shows "seen by this phone"; optionally the phone takes over Bluetooth while its
+screen is on, and the scanner spends that time on Wi-Fi.
+
 Several scanners can work as a **fleet** over ESP-NOW: one leader splits the bands between the units,
-merges what they all see, and collects their logs. Logs can also be uploaded, or streamed live, to a
+merges what they all see, and collects their logs. A phone joins in through the unit it is connected to. Logs can also be uploaded, or streamed live, to a
 self-hosted analysis server that the phone app pairs with by QR code.
 
 ## Hardware
@@ -242,6 +249,8 @@ Working end to end on hardware, on both builds:
   notifications (also in the background on Android), SD file explorer, log download with a phone-side cache,
   `.cflo` scan archives, wardriving map.
 - ✅ **Fleet mode:** scanners share the work over ESP-NOW, merge detections and forward their logs to the leader.
+- ✅ **Phone scanning** (Android app): the phone's own BLE / Classic / cached Wi-Fi results, its own log file, and
+  the phone as a fleet member (its rows merged into the scanners' live view; optional Bluetooth handover).
 - ✅ Upload and live streaming to a self-hosted analysis server, and reading its device history back.
 
 Current state and next steps: [HANDOFF.md](HANDOFF.md). Signature design: [docs/signature-matching.md](docs/signature-matching.md).

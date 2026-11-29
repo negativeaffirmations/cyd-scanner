@@ -83,6 +83,19 @@
   web 20261129j keeps a 6-row trickle during transfers (bench: max frame age 2.7 s during a 70 KB download). Also 20261129i:
   "Also in range" rows get seen-by chips (engine `scanners` sids -> via bits).
   Note: a forwarded phone row stored between the client's `now` and `takeFresh` can be sent twice (harmless: leader dedups).
+- **FLEET CORRELATION VIEWS (architect plan 2026-11-29; web 20261129k DEPLOYED after a phone check on the 2nd walk's data:
+  dialog + popup render; fixes found there: a plan line belongs to its WRITER (a client's `peer` = its leader), PRB gaps only
+  for prom24 roles, the current 5-min slot is not judged, threat rows are plain rows):** inc 1 engine.js per-unit records (`d.per` sid -> first/last/n/rmax/rLast/src/periods/rs; `units` sid ->
+  rows / 5-min source buckets / plan lines / own fixes from devpos + own-fix rows; `fleetRaw()` incl. events) +
+  `analysis/fleetcorr.js` (unitsFor, geometry together/near/spread/assumed, coverage with role-aware gaps and
+  phoneble-explained BLE gaps, multiUnitThreats) + `tools/test-fleetcorr.mjs` (13/13, synthetic fleet). inc 2
+  `features/fleetview.js` device popup "Fleet" section (per-unit line + SVG RSSI timeline + geometry note). inc 3
+  `features/fleetcover.js` "Fleet coverage" dialog (buttons in Settings → Fleet card and the Scan summary). Styles
+  `scss/_fleetcorr.scss`. Dropped by design: location estimates (joined units are within radio range; members rarely
+  have own GPS); a spread mini-map only after a real spread walk. fw 0.51.1 (exactly-once phone forwarding) FLASHED on both
+  minis. README + docs/phone-fleet-member.md written. 2nd walk review (scan-analyzer, bridge 17:00): all pass (atype 287/287,
+  3 phoneble = 3 plan switches, SOPAFE BLE aged out 28 s after on:1, 0 MAC splits, orow no gaps, lag 14-33 s); their open
+  item: 74 MACs typed differently by phone vs units (server side).
 - **OWNER 2026-11-29:** ZUDIMU's C5 is OUT OF SERVICE for reflashing (see below; a data-only USB cable with the bridge switch
   on would be the way back). The owner is considering dropping the CYD build altogether (RAM limits + wiring vs the minis).
 - **HARDWARE 2026-11-29:** a spark while wiring ZUDIMU's C5 DevKit; afterwards that C5 gets NO power from its own USB port

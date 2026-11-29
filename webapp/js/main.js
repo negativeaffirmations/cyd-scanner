@@ -34,7 +34,7 @@ import { initSwitcher } from './features/switcher.js';
 import { initNotify } from './features/notify.js?v=20261127g';   // new module: versioned so it loads fresh with main.js
 import { initSettingsPages } from './features/settingspages.js?v=20261119b';   // new module: versioned so it loads fresh with main.js
 import { initDisplayTimeout } from './features/displaytimeout.js?v=20261120b';   // new module: versioned so it loads fresh with main.js
-import { initEngine } from './analysis/engine.js?v=20261127a';   // phone analysis engine (docs/phone-analysis.md phase 3)
+import { initEngine } from './analysis/engine.js?v=20261129k';   // phone analysis engine (docs/phone-analysis.md phase 3)
 import { initHistory } from './analysis/history.js?v=20261123f';
 import { initAlerts } from './analysis/alerts.js?v=20261124c';
 import { initVendors } from './analysis/vendors.js?v=20261124a';   // phone analysis: full maker lists (phase 3d)   // phone analysis: its own alerts (phase 3c)   // phone analysis: saved-scan history (phase 3b)
@@ -43,6 +43,8 @@ import { initLiveStats } from './features/livestats.js?v=20261125c';   // live-u
 import { initGattId } from './features/gattid.js?v=20261125g';   // Settings: identify nearby devices (fw >= 0.47.0)
 import { initScreen } from './features/screen.js?v=20261124c';   // checks weak alerts with the paired server
 import { initPhoneView } from './features/phoneview.js?v=20261124a';   // device popup: Phone analysis section
+import { initFleetView } from './features/fleetview.js?v=20261129k';   // device popup: Fleet section (fleet correlation)
+import { initFleetCover } from './features/fleetcover.js?v=20261129k';   // Fleet coverage dialog (fleet correlation)
 import { initServerHistory } from './features/serverhist.js?v=20261121a';   // new module: versioned so it loads fresh with main.js
 import { initServerFind } from './features/serverfind.js?v=20261121b';   // new module: versioned so it loads fresh with main.js
 import { initServerMap } from './features/servermap.js?v=20261121b';   // new module: versioned so it loads fresh with main.js
@@ -175,6 +177,8 @@ initLogLines();        // live upload of the full log when the server supports i
 initScreen();          // weak alerts are checked with the paired server first (features/screen.js)
 initAlerts();          // phone analysis alerts: whole-drive follower, alerts that fired here before (analysis/alerts.js)
 initPhoneView();       // device popup: the phone's analysis of this device (features/phoneview.js)
+initFleetView();       // device popup: what each fleet unit logged (features/fleetview.js)
+initFleetCover();      // Fleet coverage dialog + its buttons (features/fleetcover.js)
 initServerHistory();    // device popup: the paired server's history of this MAC + Settings 'Reading server data' (features/serverhist.js)
 initServerFind();       // Map page 'Server data' dialog: devices near me + search on the paired server (features/serverfind.js)
 initServerMap();        // Map page 'Server devices' layer from the paired server (features/servermap.js)

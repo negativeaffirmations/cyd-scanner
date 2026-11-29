@@ -1,0 +1,20 @@
+// Fleet correlation views (js/features/fleetview.js device-popup section, fleetcover.js dialog).
+@use 'variables' as *;
+
+#detFleet:not(:empty) { margin-top:.8em; padding-top:.5em; border-top:1px solid $color-border; }
+#detFleet .kv .k { display:flex; align-items:center; gap:.35em; }
+#detFleet .unitdot { flex:0 0 auto; }
+// RSSI timeline: one polyline per unit in its colour; the axis follows the text colour (light / dark theme).
+.fltl { display:block; width:100%; height:70px; margin-top:.4em; color:$color-text-muted; }
+.fltl .fltlax { stroke:currentColor; stroke-width:1; opacity:.5; }
+.fltlx { display:flex; justify-content:space-between; font-size:.7rem; }
+
+// Fleet coverage dialog (fleetcover.js): per-unit table, gap rows, multi-unit threat rows.
+.fctab { width:100%; border-collapse:collapse; font-size:.82rem; margin-top:.4em; }
+.fctab th, .fctab td { text-align:left; padding:.25em .3em; border-bottom:1px solid $color-border; vertical-align:top; }
+.fctab td:first-child { white-space:nowrap; }
+.fctab .unitdot, #fleetCovBody .kv .unitdot, .fcthreat .unitdot { display:inline-block; margin-right:.3em; vertical-align:middle; }
+#fleetCovBody .vv.warn { color:$color-warn; font-weight:600; }
+.fcthreat { display:flex; align-items:center; gap:.5em; width:100%; text-align:left; cursor:pointer; }
+.fcthreat .grow { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#fleetCovBody { overflow-x:auto; }

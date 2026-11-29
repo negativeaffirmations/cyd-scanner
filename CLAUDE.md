@@ -605,7 +605,7 @@ back (5 GHz included). Things that matter, learned the hard way:
     forwarding (they need bit 0); TTL 20 s; serial `phonerows`. **fw 0.50.0** opt-in CMD `"O:<0|1>"` (NVS `cydui/phble`,
     STATUS part 3 `phb=` 0 off / 1 standby / 2 active; web Settings → Device(s) "Phone scans Bluetooth"): after 30 s of
     foreground frames (hflags 3) the unit's plan drops BLE (solo: all-Wi-Fi plan), back after 15 s without one. Android
-    caches a bonded device's GATT list: the shim rediscovers once when a characteristic is missing.
+    caches a bonded device's GATT list: the shim rediscovers once when a characteristic is missing. Design + as-built (incl. fw 0.51 fleet PhoneBatch / plan): [docs/phone-fleet-member.md](docs/phone-fleet-member.md).
   - **Discovery gotcha (fixed):** NimBLE 2.x has scan response OFF by default, and the
     128-bit service UUID fills the adv packet, so the name overflows. We call
     `enableScanResponse(true)` + set the name in the scan response, and the web app

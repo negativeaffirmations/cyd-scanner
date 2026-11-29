@@ -2440,3 +2440,89 @@ body {
   margin-top: 0.15em;
   word-break: break-word;
 }
+
+#detFleet:not(:empty) {
+  margin-top: 0.8em;
+  padding-top: 0.5em;
+  border-top: 1px solid #30363d;
+}
+
+#detFleet .kv .k {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+#detFleet .unitdot {
+  flex: 0 0 auto;
+}
+
+.fltl {
+  display: block;
+  width: 100%;
+  height: 70px;
+  margin-top: 0.4em;
+  color: #8b949e;
+}
+
+.fltl .fltlax {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.5;
+}
+
+.fltlx {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+}
+
+.fctab {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  margin-top: 0.4em;
+}
+
+.fctab th, .fctab td {
+  text-align: left;
+  padding: 0.25em 0.3em;
+  border-bottom: 1px solid #30363d;
+  vertical-align: top;
+}
+
+.fctab td:first-child {
+  white-space: nowrap;
+}
+
+.fctab .unitdot, #fleetCovBody .kv .unitdot, .fcthreat .unitdot {
+  display: inline-block;
+  margin-right: 0.3em;
+  vertical-align: middle;
+}
+
+#fleetCovBody .vv.warn {
+  color: #d29922;
+  font-weight: 600;
+}
+
+.fcthreat {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fcthreat .grow {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#fleetCovBody {
+  overflow-x: auto;
+}
