@@ -10,6 +10,7 @@
 #include <math.h>
 #include "devkey.h"
 #include "fleet.h"
+#include "phone_rows.h"
 
 extern "C" void ble_hs_lock(void);     // host-internal: declared in ble_hs_priv.h, which doesn't build as C++
 extern "C" void ble_hs_unlock(void);
@@ -25,6 +26,7 @@ const char* STATUS_UUID = "9a1e0004-2b7e-4c1a-9b00-1a2b3c4d5e6f";  // read/notif
 const char* LOGDATA_UUID= "9a1e0005-2b7e-4c1a-9b00-1a2b3c4d5e6f";  // notify: log chunks
 const char* DETS_UUID   = "9a1e0006-2b7e-4c1a-9b00-1a2b3c4d5e6f";  // notify: live detections
 const char* AUTH_UUID   = "9a1e0007-2b7e-4c1a-9b00-1a2b3c4d5e6f";  // read/write: HMAC challenge-response (docs/ble-auth.md)
+const char* PHDET_UUID  = "9a1e0008-2b7e-4c1a-9b00-1a2b3c4d5e6f";  // write: the phone's own BLE scan rows (phone_rows.h)
 
 NimBLECharacteristic* g_status  = nullptr;
 NimBLECharacteristic* g_logData = nullptr;
@@ -481,6 +483,15 @@ class StatusCB : public NimBLECharacteristicCallbacks {
   }
 };
 
+// PHDET: binary rows from the phone's own BLE scan, authed connection only (phone_rows.h has the frame).
+class PhDetCB : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo& ci) override {
+    if (!isAuthed(ci)) return;
+    const NimBLEAttValue& v = c->getValue();
+    phonerows::onWrite(v.data(), v.size());
+  }
+};
+
 class WriteCB : public NimBLECharacteristicCallbacks {
   void onWrite(NimBLECharacteristic* c, NimBLEConnInfo& ci) override {
     if (!isAuthed(ci)) {   // TIME / GPS / CMD do nothing until the connection proved the device key
@@ -673,6 +684,7 @@ class WriteCB : public NimBLECharacteristicCallbacks {
 
 ServerCB g_serverCB;
 WriteCB  g_writeCB;
+PhDetCB  g_phDetCB;
 AuthCB   g_authCB;
 StatusCB g_statusCB;
 
@@ -772,6 +784,8 @@ void begin(const char* devName) {
   g_dets    = svc->createCharacteristic(DETS_UUID, NIMBLE_PROPERTY::NOTIFY);
   g_auth    = svc->createCharacteristic(AUTH_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE);
   g_auth->setCallbacks(&g_authCB);       // never ENC: the HMAC is the gate. Its presence tells the app this is secured firmware.
+  // The phone's own scan rows (phone_rows.h); like TIME / GPS / CMD, ignored until the connection is authed.
+  svc->createCharacteristic(PHDET_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR)->setCallbacks(&g_phDetCB);
   // The attribute never carries live data: STATUS only goes out by notify to the authenticated connection.
   g_status->setValue("auth=0");
   g_status->setCallbacks(&g_statusCB);
