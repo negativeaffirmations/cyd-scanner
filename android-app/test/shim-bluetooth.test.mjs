@@ -78,6 +78,21 @@ refuseOnce = true; const v2 = await st2.readValue(); ok(new TextDecoder().decode
   ok(got===1, "the same watcher still gets advertisements");
   c3.abort();
 }
+// Android's cached service list lacks a characteristic a firmware update added: rediscover once, then find it
+{
+  const PH = "9a1e0008-2b7e-4c1a-9b00-1a2b3c4d5e6f";
+  let discovered = false, nDisc = 0;
+  const oldGet = BLE.getServices;
+  BLE.getServices = async()=>{ const r = await oldGet(); if(discovered) r.services[0].characteristics.push({uuid:PH,properties:{write:true}}); return r; };
+  BLE.discoverServices = async()=>{ nDisc++; discovered = true; };
+  dev.gatt.disconnect(); await new Promise(r=>setTimeout(r,30));
+  await dev.gatt.connect(); const s3 = await dev.gatt.getPrimaryService(SVC);
+  const ph = await s3.getCharacteristic(PH);
+  ok(ph && ph.uuid===PH && nDisc===1, "missing char after a firmware update -> one rediscovery finds it");
+  let nf2; try{ await s3.getCharacteristic("9a1e0099-2b7e-4c1a-9b00-1a2b3c4d5e6f"); }catch(e){ nf2=e.name; }
+  ok(nf2==="NotFoundError" && nDisc===1, "a char that really is missing: NotFoundError, no second rediscovery");
+  BLE.getServices = oldGet; delete BLE.discoverServices;
+}
 // diag counters
 ok(window.__cfloApp.diag && window.__cfloApp.diag.ble > 0, "BLE notifications counted for the background log");
 process.exit();

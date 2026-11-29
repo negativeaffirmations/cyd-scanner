@@ -16,7 +16,7 @@ function render(){
   const ps = state.phoneScan;
   const live = state.connected && state.status && state.status.scan === "1";
   if(state.paused) return;   // the live list is frozen: keep this part frozen with it
-  if(!ps || !ps.running() || !live){ box.hidden = true; return; }
+  if(!ps || !ps.running() || !live || state.phoneFeedOn){ box.hidden = true; return; }   // feed on: the phone's rows are in the list itself (phonefeed.js)
   const seen = new Set((state.lastDetRows || []).map(r => String(r.mac || "").toUpperCase()));
   const eng = state.engine;
   if(eng && eng.presentDevices) for(const r of eng.presentDevices(PRESENT_S)) seen.add(String(r.mac || "").toUpperCase());

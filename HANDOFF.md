@@ -31,6 +31,19 @@
   `BluetoothLe.discoverServices({deviceId})` fixed the plugin, but the shim's `_services` (shim-bluetooth.js connect)
   is a copy taken at connect -> shim getCharacteristic must rediscover once (discoverServices + getServices) when a
   UUID is missing, then retry.
+  **Phase 2 BUILT + phone-tested 2026-11-29 (web 20261129c, committed on hardening, NOT deployed yet):**
+  `features/phonefeed.js` (NEW): while a phone scan runs and a scanner is connected + authed, sends `ps.devices()` heard
+  in the last 15 s as Detection rows to PHDET every 2 s (new / >= 6 dB / flags or name changed / 10 s refresh; <= 24 per
+  pass, 3 per write, new + threats first; waits while `anyBusy()`); hflags 3 in the foreground, 0 in the background
+  (CfloBg appState). `state.phoneFeedOn` hides phonemerge.js's "Heard only by this phone" box. Via bit 7 = "this phone"
+  (detections.js / categories.js viaUnits, unitcolors.js viaColor -> phoneScannerId colour). live-POST needed no change
+  (remote.js unitsOf skips bit 7: no fleet slot). Shim: `getCharacteristic` rediscovers once per connection
+  (`BLE.discoverServices` + `getServices`) when a UUID is missing (2 new tests, 61 pass). Bench on ZUDIMU: feed on, rows
+  via=129 with units {0:-75, 7:-55}, chip "Seen by this phone", merge box hidden.
+  **Next for item 3:** deploy (web + app), FW_VERSION bump + flash the minis / other CYD with phase 1, then phase 3
+  (opt-in "phone does BLE" plan) only if the owner wants it.
+- **OWNER 2026-11-29:** ZUDIMU's C5 is OUT OF SERVICE for reflashing (see below; a data-only USB cable with the bridge switch
+  on would be the way back). The owner is considering dropping the CYD build altogether (RAM limits + wiring vs the minis).
 - **HARDWARE 2026-11-29:** a spark while wiring ZUDIMU's C5 DevKit; afterwards that C5 gets NO power from its own USB port
   (no LEDs, does not enumerate) but runs fine from the host 5 V via the bridge switch (link up, 2.4/5G/BLE/probes all
   scanning). Likely the DevKit's USB VBUS diode / fuse. Reflashing that C5 needs a fix or a careful 5 V-from-switch +
