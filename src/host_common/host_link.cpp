@@ -6,6 +6,7 @@
 #include "fleet.h"
 #include "host_log.h"
 #include "devinfo.h"
+#include "phone_rows.h"
 
 HardwareSerial LinkSerial(1);  // UART1 (pins are supplied by the board via hostlink::begin)
 FrameParser    parser;
@@ -68,6 +69,7 @@ bool requestScan(uint32_t noRespMs, uint32_t timeoutMs) {
   cfg.sources  = g_srcMask;
   cfg.dwell_ms = 0;
   cfg.plan     = fleet::currentPlan();   // v12: this unit's fleet scan role (all-zero = legacy full time-slice)
+  phonerows::adjustPlan(cfg.plan);       // the phone scans BLE for this unit (opt-in, phone_rows.h)
   GattHint hint;                                         // GATT identification: on/off, skip + priority MACs (docs/gatt-identify.md)
   devinfo::fillHint(hint);
   uint8_t scanPayload[sizeof(ScanConfig) + sizeof(GattHint)];

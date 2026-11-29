@@ -10,6 +10,7 @@
 #include "whitelist.h"
 #include "fleet.h"
 #include "devinfo.h"
+#include "phone_rows.h"
 
 void pushStatus() {
   if (!phone::authed()) return;   // setStatus() only reaches an authenticated phone: skip the build (heap churn on fleet clients)
@@ -97,7 +98,9 @@ void pushStatus() {
     if (g_fleetLog.started && n3 > 0 && n3 < (int)sizeof(s3))   // fw 0.46.1: the leader's live fleet file (the phone relists on a change)
       n3 += snprintf(s3 + n3, sizeof(s3) - n3, ";ffid=%s", g_fleetLog.fileId);
     if (n3 > 0 && n3 + 8 < (int)sizeof(s3))   // gatt = GATT identification reads on/off (web Settings)
-      snprintf(s3 + n3, sizeof(s3) - n3, ";gatt=%d", devinfo::enabled() ? 1 : 0);
+      n3 += snprintf(s3 + n3, sizeof(s3) - n3, ";gatt=%d", devinfo::enabled() ? 1 : 0);
+    if (n3 > 0 && n3 + 7 < (int)sizeof(s3))   // phb = the phone scans BLE for this unit: 0 off / 1 standby / 2 active
+      snprintf(s3 + n3, sizeof(s3) - n3, ";phb=%d", phonerows::phoneBleState());
     phone::setStatus(String(s3)); }
   hostui::onStatusPushed();
 }

@@ -632,6 +632,8 @@ class WriteCB : public NimBLECharacteristicCallbacks {
           g_prefReq = true;
           Serial.printf("[phone] cmd source pref time=%c gps=%c\n", val[2], val[3]);
         }
+      } else if ((c0 == 'O' || c0 == 'o') && val.size() == 3 && val[1] == ':' && (val[2] == '0' || val[2] == '1')) {
+        phonerows::setPhoneBle(val[2] == '1');         // "O:<0|1>" the phone scans BLE for this unit (phone_rows.h)
       } else if (c0 == 'C' || c0 == 'c') {           // "C:<0|1>" GATT identification reads (docs/gatt-identify.md)
         if (val.size() == 3 && val[1] == ':' && (val[2] == '0' || val[2] == '1')) {
           g_gattReq = val[2] == '1' ? 2 : 1;

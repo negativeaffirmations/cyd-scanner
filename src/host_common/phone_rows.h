@@ -10,6 +10,7 @@
 // (3 fit a 252 B write). Anything else is dropped and counted.
 #include <stdint.h>
 #include <stddef.h>
+#include "link_protocol.h"
 
 namespace phonerows {
 
@@ -22,5 +23,15 @@ int merge();
 
 // Serial "phonerows" diagnostic.
 void printStatus();
+
+// Phase 3: "the phone scans BLE for this unit" (opt-in, NVS cydui/phble, CMD "O:<0|1>"). While it is on AND the phone
+// has sent foreground frames (hflags bit0 + bit1) for PHB_HOLD_MS with none missing for PHB_LOST_MS, adjustPlan() drops
+// the BLE phase from this unit's own ScanPlan, so its C5 spends that radio time on Wi-Fi. Anything else (screen off,
+// a filtered background scan, no frames, the phone gone) gives BLE back on the next StartScan.
+void loadPrefs();                       // once at boot
+void setPhoneBle(bool on);              // NimBLE task (CMD) or loop; saved to NVS
+bool phoneBleSetting();
+int  phoneBleState();                   // STATUS phb: 0 off, 1 on but standing by (BLE stays on the C5), 2 active
+void adjustPlan(link_protocol::ScanPlan& plan);   // requestScan(), after fleet::currentPlan()
 
 }  // namespace phonerows

@@ -9,6 +9,7 @@
 #include "pins.h"
 #include "link_protocol.h"
 #include "../host_common/phone.h"
+#include "../host_common/phone_rows.h"
 #include "../host_common/webshare.h"
 #include "../host_common/sigdb.h"
 #include "../host_common/whitelist.h"
@@ -69,6 +70,7 @@ void setup() {
   sigdb::begin();       // load /signatures.csv (seeds it if absent) or fall back
   whitelist::begin();   // load /whitelist.csv
   phone::begin(scannerName());  // CFLO-MINI-<word>, unique per unit (see scannerName)
+  phonerows::loadPrefs();       // "the phone scans BLE" setting (phone_rows.h)
   g_haveOwnMac = phone::ownMac(g_ownMac);  // for self-detection filtering
   // Fleet (P1): NimBLE stays up in either role (a mini keeps its phone link, owner decision Q1). Started at
   // runtime, after phone::begin(), so the Wi-Fi + ESP-NOW heap cost lands on top of the BLE stack.
