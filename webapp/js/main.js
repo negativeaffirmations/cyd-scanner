@@ -25,7 +25,8 @@ import { openWifiFlow, stopWifiFlow, copyPassword, openWifiSettings, markJoined,
 import { initFleet, fleetAdd, fleetChannel, fleetLeader, fleetLeave, fleetMakeClient, fleetPlanMode, onMemberChange, onMemberClick } from './features/fleet.js?v=20261127d';   // new module: versioned so it loads fresh with main.js
 import { initUnitColors } from './features/unitcolors.js';   // per-scanner colours (NEW file)
 import { enc } from './config.js';
-import { initCacheUI } from './features/cacheui.js';
+import { initCacheUI } from './features/cacheui.js?v=20261129a';
+import { initPhoneFiles } from './features/phonefiles.js?v=20261129a';   // Data page: the phone's own scan files
 import { initLiveSync } from './features/livesync.js?v=20261126c';   // live copy of the current scan (docs/phone-analysis.md)
 import { initSwitcher } from './features/switcher.js';
 import { initNotify } from './features/notify.js?v=20261127g';   // new module: versioned so it loads fresh with main.js
@@ -155,6 +156,7 @@ $("fltPlanSel")?.addEventListener("change", fleetPlanMode);
 initFleet();
 initUnitColors();
 initCacheUI();   // Data page: saved-log cache readout + Clear button
+initPhoneFiles();  // Data page: Phone scans list (features/phonefiles.js)
 initLiveSync();  // Data page: keep the current scan (+ a leader's fleet file) mirrored into that cache
 initSwitcher({ switchTo, addScanner: connect });   // app-bar Switch scanner + Settings card (features/switcher.js)
 initSettingsPages();   // Settings = a menu of subpages (Device(s) / Notifications / Fleet / Remote Server)
