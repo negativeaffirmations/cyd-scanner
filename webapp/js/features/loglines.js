@@ -132,15 +132,17 @@ async function sendFile(f){
 }
 
 // The files of the running scan, from livesync: the own file and, on a leader in a session, the fleet file.
+// + the phone's OWN scan files (features/phonelog.js, state.phoneLogFiles), with or without a scanner connected.
 function collect(){
-  if(!state.connected || !state.liveCopies) return;
   const gen = connGen();
-  for(const c of [...state.liveCopies(), ...(state.liveExtras ? state.liveExtras() : [])]){   // + finished files (livesync)
+  const unit = state.connected && state.liveCopies ? [...state.liveCopies(), ...(state.liveExtras ? state.liveExtras() : [])] : [];   // + finished files (livesync)
+  for(const c of [...unit, ...(state.phoneLogFiles ? state.phoneLogFiles() : [])]){
     if(!c.fid || !c.sid || !c.ok) continue;
     const key = c.sid + "|" + c.fid;
     const f = files.get(key);
-    if(f){ f.path = c.path; f.label = c.label; f.gen = gen; }
-    else files.set(key, { sid:c.sid, path:c.path, fid:c.fid, label:c.label, gen, ack:-1, stop:"", stuck:0, maxPost:MAX_POST });
+    if(f){ f.path = c.path; f.label = c.label; f.gen = gen; f.live = !!c.live; }
+    else files.set(key, { sid:c.sid, path:c.path, fid:c.fid, label:c.label, gen, ack:-1, stop:"", stuck:0, maxPost:MAX_POST,
+                          phone:!!c.phone, live:!!c.live });
   }
 }
 
@@ -171,7 +173,7 @@ async function run(){
       if(Date.now() < holdUntil || (haltKey && haltKey === who()) || !cap) break;
     }
     for(const [k, f] of files){        // an older scan's file that is fully sent needs nothing more
-      if(f.gen === connGen() && state.connected) continue;
+      if(f.phone ? f.live : (f.gen === connGen() && state.connected)) continue;   // the phone's open file keeps its place
       const m = find(f.sid, f.path, f.fid);
       if(f.stop || !m || (f.ack >= 0 && f.ack >= m.size)) files.delete(k);
     }

@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CfloFilesPlugin.class);   // app's own plugin: saves downloads to Download/COINTEL-FLO/
         registerPlugin(CfloNotifyPlugin.class);  // alert sounds, vibration patterns, lock-screen visibility
         registerPlugin(CfloBgPlugin.class);      // stage 2: foreground service, native GPS, background heartbeat
+        registerPlugin(CfloClassicPlugin.class); // Phone page: user-started Classic Bluetooth discovery
         super.onCreate(savedInstanceState);
     }
 }

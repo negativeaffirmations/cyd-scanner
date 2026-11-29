@@ -28,9 +28,9 @@ button:disabled { opacity: .45; }
   display:flex; align-items:center; justify-content:center;
   .material-symbols-outlined { font-size:26px; line-height:1; }
 }
-#scanBtn.rec      { background:$color-accent; }   // idle -> tap to start (record)
-#scanBtn.scanning { background:$color-danger; }   // scanning -> tap to stop
-#pauseBtn.paused  { background:$color-accent; }   // live list frozen -> tap to resume
+#scanBtn.rec, #phStart.rec           { background:$color-accent; }   // idle -> tap to start (record)
+#scanBtn.scanning, #phStart.scanning { background:$color-danger; }   // scanning -> tap to stop
+#pauseBtn.paused, #phPause.paused, #phClassic.paused { background:$color-accent; }   // live list frozen -> tap to resume
 
 .pill { display:inline-block; padding:.15em .6em; border-radius:999px; font-size:.8rem; }
 .up { background:$color-pill-up; } .down { background:$color-pill-down; } .wait { background:$color-pill-wait; }

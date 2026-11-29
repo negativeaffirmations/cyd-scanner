@@ -46,6 +46,7 @@ import { initServerMap } from './features/servermap.js?v=20261121b';   // new mo
 import { initDisconnect, disconnectScanner } from './features/disconnect.js?v=20261126a';   // new module: versioned so it loads fresh with main.js
 import { initUnitRole } from './features/unitrole.js?v=20261126b';
 import { initMoreList } from './features/morelist.js?v=20261127a';   // live list past the top 12, from the live log copy
+import { initPhoneScan } from './features/phonescan.js?v=20261128a';   // Phone page: the phone's own BLE scan (app only)
 import { initGattView } from './features/gattview.js?v=20261127a';   // device popup: what a GATT read identified   // new module: remembers each unit's fleet role for the app's chooser
 import { openFiles, closeFiles, onFilesClosed, fsUp, fsRefresh, fsMkdir, fsListClick, fsDownload, fsRename, fsDelete, fsUpload } from './features/files.js';
 
@@ -174,6 +175,7 @@ initServerMap();        // Map page 'Server devices' layer from the paired serve
 initDisconnect();       // Disconnect buttons: status popup Bluetooth row + Settings > Device(s) > Scanners (features/disconnect.js)
 initUnitRole();         // remember each unit's fleet role (the Android app's chooser lists the leader first)
 initMoreList();         // Scanner: 'Also in range' rows past the scanner's top 12 (features/morelist.js)
+initPhoneScan();        // Phone page (features/phonescan.js)
 initGattView();         // device popup: 'Identified' (GATT name / maker / model / firmware; features/gattview.js)
 $("wfCancelBtn").onclick  = stopWifiFlow;
 $("listBtn").onclick = refreshSessions;
