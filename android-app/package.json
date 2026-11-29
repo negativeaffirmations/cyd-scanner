@@ -6,7 +6,8 @@
   "scripts": {
     "build:www": "node scripts/build-www.mjs",
     "sync": "node scripts/build-www.mjs && cap sync android",
-    "test": "node test/shim-bluetooth.test.mjs && node test/shim-platform.test.mjs && node test/shim-background.test.mjs"
+    "test": "node test/shim-bluetooth.test.mjs && node test/shim-platform.test.mjs && node test/shim-background.test.mjs && node test/patches.test.mjs",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "8.3.0",

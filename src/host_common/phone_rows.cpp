@@ -7,6 +7,7 @@
 #include "link_protocol.h"
 
 #include <Preferences.h>
+#include "host_log.h"
 
 using namespace link_protocol;
 
@@ -126,8 +127,24 @@ int phoneBleState() {
   const bool healthy = phone::authed() && last && now - last <= PHB_LOST_MS && now - g_fgSinceMs >= PHB_HOLD_MS;
   return healthy ? 2 : 1;
 }
+// Why the phone isn't covering BLE (any more), for the {"evt":"phoneble","on":0} line.
+static const char* offReason() {
+  if (!g_phBle) return "setting";
+  if (!phone::authed()) return "phone";
+  if (!g_fgLastMs) return "screen";   // the last frame said background / filtered scan
+  return "silent";
+}
+
 void adjustPlan(link_protocol::ScanPlan& plan) {
-  if (phoneBleState() != 2) return;
+  static bool was = false;   // the plan last sent had BLE handed to the phone
+  const bool now = phoneBleState() == 2;
+  if (now != was) {
+    was = now;
+    logPhoneBle(now, now ? "" : offReason());
+    Serial.printf("[phonerows] phone %s this unit's BLE scan%s%s\n", now ? "takes over" : "gives back",
+                  now ? "" : ": ", now ? "" : offReason());
+  }
+  if (!now) return;
   if (!(plan.phases & PLAN_VALID)) {   // solo / FULL: every Wi-Fi phase (the fleet's WIFI role template, fleet_link.cpp)
     plan = ScanPlan{};
     plan.phases = PLAN_AP24 | PLAN_AP5 | PLAN_PROM24 | PLAN_PROM5 | PLAN_154 | PLAN_VALID;   // 15.4 still needs its source bit
