@@ -40,7 +40,14 @@
   stored scanner_kind phone + start user, 20 rows, an ibeacon row; phone + unit sightings merge by MAC on the server.
   BTC still untested on real data (needs a device in pairing mode). Not yet: phone files in the Data page list /
   download / .cflo, `lastseen` lines.
-- **Next:** confirm the upload with scan-analyzer, then (NDJSON, own meta / scanner_id - needs a
+- **DEPLOYED 2026-11-28 (web 20261128a, app build 38).** Then **screen-off phone scan (web 20261128b):** in the background the
+  shared scan restarts FILTERED (`sigdb.js bgFilter()`: 15 bleuuid service UUIDs + 7 company IDs incl. Apple, each
+  `dataPrefix:""` (the plugin rejects a manufacturer filter without one) + FFFA service data), delivered to the phone scan
+  only; presence waits for the foreground. `shim-background.js` keeps the service up while a phone scan runs
+  (`phoneScan.events` "phonescan"; notification "Phone scan running"). Bench (screen off 90 s, unlocked phone first):
+  715 results, all Apple after the switch, page ticks answered every second. Name / OUI rules can't be filtered.
+  adb tests: the owner's phone has a SECURE lock - wake (224) leaves it locked; ask the owner to unlock.
+- **Next:** (NDJSON, own meta / scanner_id - needs a
   scan-analyzer contract addition via REMOTE.md), background (screen-off needs filtered scans), fleet merge (phone-side
   first; firmware "virtual member" later), manual Classic BT button, passive Wi-Fi. Then commit + deploy (push to main
   also builds an app release).

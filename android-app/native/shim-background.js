@@ -28,7 +28,11 @@
   // ---------- the foreground service follows the scanner link ----------
   const live = new Set();
   let running = false, stopTimer = 0, shownText = "", lastLostId = "";
+  let phoneOn = false;   // the phone's own scan (shim-bluetooth.js phoneScan) also keeps the service running
+  const wanted = () => live.size > 0 || phoneOn;
   function texts(){
+    if(!live.size) return { title: "Phone scan running",
+                            text: "The phone keeps looking for known threats with the screen off. Tap to open COINTEL-FLO." };
     const names = [...live].map(id => nameOf(id) || "a scanner");
     const who = names.length ? names.join(", ") : "a scanner";
     return { title: "Connected to " + who,
@@ -47,7 +51,7 @@
     clearTimeout(stopTimer);
     stopTimer = setTimeout(() => {
       stopTimer = 0;
-      if(live.size || !running) return;
+      if(wanted() || !running) return;
       running = false; shownText = "";
       // Lost on its own while nobody is looking: leave a note, since the alerts stop with the link.
       const lost = lastLostId && !visible()
@@ -69,8 +73,17 @@
       }else{
         live.delete(ev.id);
         lastLostId = ev.lost ? ev.id : "";
-        if(!live.size) stopSoon();
+        if(!wanted()) stopSoon();
       }
+    });
+  }
+  const ps = app.phoneScan;
+  if(ps && ps.events){
+    ps.events.addEventListener("phonescan", ev => {
+      phoneOn = !!ev.on;
+      note("phone scan " + (phoneOn ? "started" : "stopped"));
+      if(phoneOn){ clearTimeout(stopTimer); stopTimer = 0; startOrUpdate(); maybeTip(); }
+      else{ if(running) startOrUpdate(); if(!wanted()) stopSoon(); }   // the text goes back to the scanner's, or the service stops
     });
   }
   // The unit name arrives after the scanner's STATUS (a moment after connecting): repaint the notification then.
@@ -78,7 +91,7 @@
   // REV-004: the service can also end on its own (its Disconnect button, Android): follow it, and restart it while a
   // scanner is still connected.
   setInterval(async () => {
-    if(!live.size || !visible()) return;
+    if(!wanted() || !visible()) return;
     try{ if(!(await BG.status()).running && !stopTimer){ running = false; shownText = ""; } }catch(e){}
     startOrUpdate();
   }, 5000);

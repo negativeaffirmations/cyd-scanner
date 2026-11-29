@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
-const { score, category, CAT, F, uuidKey } = await import('../webapp/js/analysis/sigdb.js');
+const { score, category, CAT, F, uuidKey, bgFilter } = await import('../webapp/js/analysis/sigdb.js');
 
 let fails = 0;
 function eq(name, got, want){
@@ -31,6 +31,11 @@ eq('A-mask OUI matches BLE (Axon)', run(ble({ mac:'00:25:DF:11:22:33' })), [70, 
 eq('W-mask OUI does not match BLE (Ring)', run(ble({ mac:'CC:3B:FB:11:22:33' })), [0, 0, '', CAT.NONE]);
 eq('W-mask OUI matches a 2.4 AP (Ring)', run(ble({ src:'2.4', mac:'CC:3B:FB:11:22:33' })), [70, 2, 'Ring', CAT.RING]);
 eq('lowercase MAC', run(ble({ mac:'00:25:df:11:22:33' })), [70, 2, 'Axon', CAT.AXON]);
+
+const bf = bgFilter();
+eq('bg filter: Tile + Flock GATT uuids', ['0000feed-0000-1000-8000-00805f9b34fb', 'e8ccbb38-9532-46a8-9fe5-1814df172e6f'].every(u => bf.services.includes(u)), true);
+eq('bg filter: Apple + Flipper company ids', [0x004C, 0x0E29].every(c => bf.manufacturerData.some(m => m.companyIdentifier === c)), true);
+eq('bg filter: Remote-ID service data', bf.serviceData[0].serviceUuid, '0000fffa-0000-1000-8000-00805f9b34fb');
 
 try{ execFileSync(process.execPath, [join(here, 'sigseed.mjs'), '--check'], { stdio:'inherit' }); }
 catch(e){ fails++; }

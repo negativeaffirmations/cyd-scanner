@@ -32,7 +32,9 @@ const dest = join(root, 'webapp/js/analysis/sigseed.js');
 if (process.argv.includes('--check')) {
   let cur = '';
   try { cur = readFileSync(dest, 'utf8'); } catch (e) {}
-  if (cur !== out) { console.error('sigseed.js is out of date: run node tools/sigseed.mjs'); process.exit(1); }
+  if (cur.replace(/\r\n/g, '\n') !== out) {   // git may check it out with CRLF
+    console.error('sigseed.js is out of date: run node tools/sigseed.mjs'); process.exit(1);
+  }
   console.log('sigseed.js up to date (DB_GEN ' + gen + ')');
 } else {
   writeFileSync(dest, out);
